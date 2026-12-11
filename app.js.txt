@@ -328,7 +328,7 @@ function renderHome(keep){view="home";if(keep!==true)top0();
     <label>Sotaque da voz <select id="setAcc">${L.accents.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select></label>
     <label>Velocidade da voz <select id="setRate"><option value="0.8">Devagar</option><option value="0.95">Normal</option><option value="1.1">Rápida</option></select></label>
     <label>Como responder <select id="setMode"><option value="mic">Microfone do app</option><option value="dict">Ditado do teclado</option></select></label>
-    <button class="btn ghost" id="setFone" type="button">🎧 Fone de ouvido: ${window.IndusFone&&window.IndusFone.config.on?"ligado":"desligado"}</button>
+    <button class="btn ghost" id="setFone" type="button">🎧 Fone de ouvido: ${window.IndusFone&&(window.IndusFone.ios?window.IndusFone.config.ouvir!==false:window.IndusFone.config.on)?"ligado":"desligado"}</button>
     <div class="note">Para falar, use Chrome ou Edge e permita o microfone. O medidor de “desvio” funciona como um alarme de vibração: até 20 mm/s a pronúncia está normal, acima de 25 mm/s é alarme e vale repetir.</div>
     <div class="note">O progresso de cada idioma fica guardado neste navegador. Para levar para outro aparelho, salve um arquivo aqui e carregue no outro.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="bkSave">Salvar progresso</button><button class="btn ghost" id="bkLoad">Carregar progresso</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
@@ -346,7 +346,7 @@ function renderHome(keep){view="home";if(keep!==true)top0();
   a.onchange=()=>{P.settings["accent_"+LANG]=a.value;save();speak(L.sample)};
   r.onchange=()=>{P.settings.rate=parseFloat(r.value);save();speak(L.sample)};
   const md=document.getElementById("setMode");md.value=P.settings.typeMode?"dict":"mic";md.onchange=()=>{P.settings.typeMode=md.value==="dict";save()};
-  const fb=document.getElementById("setFone");if(fb){if(!window.IndusFone)fb.style.display="none";else fb.onclick=()=>window.IndusFone.open(()=>{fb.textContent="🎧 Fone de ouvido: "+(window.IndusFone.config.on?"ligado":"desligado")})}
+  const fb=document.getElementById("setFone");if(fb){if(!window.IndusFone)fb.style.display="none";else fb.onclick=()=>window.IndusFone.open(()=>{const F=window.IndusFone;fb.textContent="🎧 Fone de ouvido: "+((F.ios?F.config.ouvir!==false:F.config.on)?"ligado":"desligado")})}
 }
 
 /* ---------- Conversas roteirizadas ---------- */
