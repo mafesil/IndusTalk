@@ -59,6 +59,7 @@ const _LD={EN:{1:[...L1_EN_A,...L1_EN_B,...L1_EN_C,...L1_EN_D,...L1_EN_E],2:[...
       for(let i=0;i<need&&i<D.length;i++){const d=D[Math.floor(i*D.length/need)];const e=lang==="ES"?esA.find(x=>x.id===d.id):null;
         if(lang==="ES"&&!e)continue;const sc=_fromDialog(d,e);if(sc)S.push(sc)}}
     S.forEach(s=>{if(!s.fromRead)_distract(s.nodes)})}})();
+if(typeof EXPR_UNITS_EN!=="undefined")EXPR_UNITS_EN.forEach(u=>{if(!UNITS_EN.find(x=>x.id===u.id))UNITS_EN.push(u)});
 const LANGS={
  en:{code:"en",name:"Inglês",native:"English",brand:"IndusTalk English",inLang:"em inglês",
    accents:[["en-US","Americano"],["en-GB","Britânico"]],
@@ -197,7 +198,28 @@ function loadVoices(){try{voices=speechSynthesis.getVoices()}catch(e){}}
 if("speechSynthesis" in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
 function pickVoice(){const lang=acc().toLowerCase();const pref=voices.filter(v=>v.lang.replace("_","-").toLowerCase().startsWith(lang));
   return pref.find(v=>L.voiceRe.test(v.name))||pref[0]||voices.find(v=>v.lang.toLowerCase().startsWith(LANG))}
-function speak(text,slow){return new Promise(res=>{if(!("speechSynthesis" in window))return res();
+let _natAudio=null,_natTimer=null,_natFile=null;
+function speakNatural(text,slow){
+  if(typeof VOZES_EN==="undefined"||LANG!=="en")return null;
+  const seg=VOZES_EN.map[String(text).replace(/’/g,"'")]||VOZES_EN.map[text];
+  if(!seg)return null;
+  return new Promise(res=>{
+    try{
+      const file=VOZES_EN.files[seg[0]];
+      if(!_natAudio){_natAudio=new Audio();_natAudio.preload="auto"}
+      clearTimeout(_natTimer);_natAudio.pause();
+      _natAudio.playbackRate=slow?0.75:1;
+      const go=()=>{try{_natAudio.currentTime=seg[1]}catch(e){}
+        const p=_natAudio.play();if(p&&p.catch)p.catch(()=>res());
+        _natTimer=setTimeout(()=>{_natAudio.pause();res()},Math.max(300,(seg[2]-seg[1])*1000/_natAudio.playbackRate))};
+      if(_natFile!==file){_natFile=file;_natAudio.src=file;_natAudio.onloadedmetadata=go;_natAudio.load()}
+      else if(_natAudio.readyState>=1)go();
+      else{_natAudio.onloadedmetadata=go;_natAudio.load()}
+    }catch(e){res()}
+  });
+}
+function speak(text,slow){const nat=speakNatural(text,slow);if(nat)return nat;
+return new Promise(res=>{if(!("speechSynthesis" in window))return res();
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).replace(/’/g,"'"));u.lang=acc();const v=pickVoice();if(v)u.voice=v;
    u.rate=slow?0.7:P.settings.rate;u.onend=res;u.onerror=res;speechSynthesis.speak(u)}catch(e){res()}})}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -235,7 +257,7 @@ function speakZone(container,onAnswer,opts={}){
   };
   return {setHeard:t=>{const h=container.querySelector(".heard");if(h)h.textContent=t},disable:v=>{const m=container.querySelector(".mic");if(m)m.disabled=v||!SR;const b=container.querySelector(".typebox button");if(b)b.disabled=!!v}};
 }
-function stopAll(){try{speechSynthesis.cancel()}catch(e){}if(activeRec){try{activeRec.abort()}catch(e){}activeRec=null}}
+function stopAll(){try{speechSynthesis.cancel()}catch(e){}try{if(typeof _natAudio!=="undefined"&&_natAudio){clearTimeout(_natTimer);_natAudio.pause()}}catch(e){}if(activeRec){try{activeRec.abort()}catch(e){}activeRec=null}}
 function micSVG(){return `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>`}
 function spkSVG(){return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>`}
 
