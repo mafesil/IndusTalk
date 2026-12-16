@@ -199,33 +199,96 @@ if("speechSynthesis" in window){loadVoices();speechSynthesis.onvoiceschanged=loa
 function pickVoice(){const lang=acc().toLowerCase();const pref=voices.filter(v=>v.lang.replace("_","-").toLowerCase().startsWith(lang));
   return pref.find(v=>L.voiceRe.test(v.name))||pref[0]||voices.find(v=>v.lang.toLowerCase().startsWith(LANG))}
 let _natAudio=null,_natTimer=null,_natFile=null,_natStop=null;
-function speakNatural(text,slow){
-  const V=LANG==="es"?(typeof VOZES_ES!=="undefined"?VOZES_ES:null):(typeof VOZES_EN!=="undefined"?VOZES_EN:null);
-  if(!V)return null;
-  const seg=V.map[String(text).replace(/’/g,"'")]||V.map[text];
-  if(!seg)return null;
+/* Toca um trecho [start,end] de um MP3 natural. Pausa pela posição real do
+   áudio (não pelo relógio): atraso de seek/buffer não corta o fim da frase.
+   O end já inclui folga dentro do silêncio seguinte. */
+function playNatSegment(file,start,end,rate){
   return new Promise(res=>{
     try{
-      const file=V.files[seg[0]];
       if(!_natAudio){_natAudio=new Audio();_natAudio.preload="auto"}
       if(_natStop)_natStop();
       clearTimeout(_natTimer);_natAudio.pause();
-      _natAudio.playbackRate=slow?0.75:1;
+      _natAudio.playbackRate=rate||1;
       let done=false,safety=null;
       const finish=()=>{if(done)return;done=true;clearInterval(_natTimer);clearTimeout(safety);_natTimer=null;if(_natStop===finish)_natStop=null;try{_natAudio.pause()}catch(e){}res()};
       _natStop=finish;
-      const go=()=>{try{_natAudio.currentTime=seg[1]}catch(e){}
-        const p=_natAudio.play();if(p&&p.catch)p.catch(()=>finish());
-        /* Pausa pela posição real do áudio (não pelo relógio): atraso de
-           seek/buffer não corta o fim da frase. seg[2] já inclui folga. */
+      const go=()=>{try{_natAudio.currentTime=start}catch(e){}
+        const p=_natAudio.play();
+        if(p&&p.catch)p.catch(()=>{/* saída de som trocando (fone/microfone): tenta de novo */
+          setTimeout(()=>{if(done)return;try{_natAudio.currentTime=start}catch(e){}
+            const p2=_natAudio.play();if(p2&&p2.catch)p2.catch(()=>finish())},600)});
         clearInterval(_natTimer);
-        _natTimer=setInterval(()=>{if(_natAudio.currentTime>=seg[2]||_natAudio.ended)finish()},40);
-        safety=setTimeout(finish,Math.max(1500,(seg[2]-seg[1])*1000/_natAudio.playbackRate+4000))};
+        _natTimer=setInterval(()=>{if(_natAudio.currentTime>=end||_natAudio.ended)finish()},40);
+        safety=setTimeout(finish,Math.max(1500,(end-start)*1000/_natAudio.playbackRate+4000))};
       if(_natFile!==file){_natFile=file;_natAudio.src=file;_natAudio.onloadedmetadata=go;_natAudio.load()}
       else if(_natAudio.readyState>=1)go();
       else{_natAudio.onloadedmetadata=go;_natAudio.load()}
     }catch(e){res()}
   });
+}
+function speakNatural(text,slow){
+  const V=LANG==="es"?(typeof VOZES_ES!=="undefined"?VOZES_ES:null):(typeof VOZES_EN!=="undefined"?VOZES_EN:null);
+  if(!V)return null;
+  const seg=V.map[String(text).replace(/’/g,"'")]||V.map[text];
+  if(!seg)return null;
+  return playNatSegment(V.files[seg[0]],seg[1],seg[2],slow?0.75:1);
+}
+/* ---- leitura natural: mapas vozes-leitura-en.js / vozes-leitura-es.js ----
+   VOZES_LEITURA_XX = {dir:"audio-leitura[-es]/",dlg:{id:{s:[[ini,fim]×30],
+   w:[[[ini,fim] por palavra]×30]}}}; arquivo = dir+"r-"+id+"-"+lang+".mp3" */
+function readMap(lang){return lang==="es"?(typeof VOZES_LEITURA_ES!=="undefined"?VOZES_LEITURA_ES:null):(typeof VOZES_LEITURA_EN!=="undefined"?VOZES_LEITURA_EN:null)}
+function readEntry(dlgId,lang){const M=readMap(lang||LANG);return M&&M.dlg?M.dlg[dlgId]:null}
+function readFile(dlgId,lang){const M=readMap(lang||LANG);return M?M.dir+"r-"+dlgId+"-"+(lang||LANG)+".mp3":null}
+/* trecho da fala si, da palavra ti0 até ti1 (inclusive); sem ti = fala inteira */
+function playReadRange(dlgId,si,ti0,ti1,rate,lang){
+  const e=readEntry(dlgId,lang);if(!e||!e.s[si])return null;
+  let start=e.s[si][0],end=e.s[si][1];
+  if(ti0!=null&&e.w&&e.w[si]&&e.w[si][ti0]&&e.w[si][ti1]){
+    start=Math.max(e.s[si][0],e.w[si][ti0][0]-0.04);end=Math.min(e.s[si][1],e.w[si][ti1][1])}
+  return playNatSegment(readFile(dlgId,lang),start,end,rate);
+}
+function speakReadLine(t,si){const p=playReadRange(t.id,si,null,null,P.settings.rate);
+  return p||speak(t.s[si][0])}
+function speakReadWord(si,ti){if(!RD)return Promise.resolve();
+  const p=playReadRange(RD.t.id,si,ti,ti,0.75);
+  return p||speak(wordEls(si)[ti].textContent,true)}
+async function speakReadSel(bySent){
+  const sis=Object.keys(bySent).map(Number).sort((a,b)=>a-b);let played=false;
+  for(const si of sis){const a=Math.min(...bySent[si]),b=Math.max(...bySent[si]);
+    const p=playReadRange(RD.t.id,si,a,b,P.settings.rate);
+    if(p){played=true;await p}}
+  if(!played)await speak(sis.map(si=>RD.t.s[si][0]).join(" "));
+}
+/* Minhas palavras: localiza o trecho salvo no diálogo de origem (pelo título)
+   ou em qualquer diálogo, nos dois idiomas, e toca o sub-trecho natural. */
+let _savedIdx=null;
+function savedIndex(){
+  if(_savedIdx)return _savedIdx;_savedIdx={};
+  for(const lang of ["en","es"]){const R=LANGS[lang].R||[];_savedIdx[lang]=[];
+    for(const t of R)t.s.forEach((line,si)=>_savedIdx[lang].push({id:t.id,title:t.title,si,toks:rtok(line[0])}))}
+  return _savedIdx;
+}
+function findSaved(item){
+  const want=rtok(item.t);if(!want.length)return null;
+  const idx=savedIndex();
+  for(const lang of [LANG,LANG==="en"?"es":"en"]){
+    const rows=idx[lang]||[];
+    const ordered=item.src?[...rows.filter(r=>r.title===item.src),...rows.filter(r=>r.title!==item.src)]:rows;
+    for(const r of ordered){
+      for(let st=0;st+want.length<=r.toks.length;st++){
+        if(want.every((w,k)=>r.toks[st+k]===w))return {lang,id:r.id,si:r.si,ti0:st,ti1:st+want.length-1}}}}
+  return null;
+}
+function speakSaved(item){
+  const f=findSaved(item);
+  if(f){const p=playReadRange(f.id,f.si,f.ti0,f.ti1,0.75,f.lang);if(p)return p}
+  return speak(item.t,true); /* não localizado: mapa de conversas ou, em último caso, TTS */
+}
+/* amostra dos ajustes: arquivo natural próprio (a velocidade vale; o sotaque
+   não muda a voz natural gravada) */
+function speakSample(){
+  const file=LANG==="es"?"audio-es/amostra-es.mp3":"audio/amostra-en.mp3";
+  return playNatSegment(file,0,99,P.settings.rate);
 }
 function speak(text,slow){const nat=speakNatural(text,slow);if(nat)return nat;
 return new Promise(res=>{if(!("speechSynthesis" in window))return res();
@@ -509,12 +572,9 @@ function findPhrase(toks,i,tm){for(let len=Math.min(8,toks.length);len>=2;len--)
     const k=toks.slice(st,st+len).join(" "),tr=(tm&&tm[k])||L.PH[k];if(tr)return {st,len,tr}}return null}
 function phrasesIn(toks,a,b,tm){const out=[];for(let st=a;st<=b;st++)for(let len=Math.min(8,b-st+1);len>=2;len--){
     const k=toks.slice(st,st+len).join(" "),tr=(tm&&tm[k])||L.PH[k];if(tr){out.push({st,len,tr});break}}return out}
-/* voz diferente para cada personagem (ou tom diferente, se o aparelho só tiver uma voz) */
-function speakAs(text,who){return new Promise(res=>{if(!("speechSynthesis" in window))return res();
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).replace(/’/g,"'"));u.lang=acc();
-   const lang=acc().toLowerCase(),pref=voices.filter(v=>v.lang.replace("_","-").toLowerCase().startsWith(lang)),pool=pref.length?pref:voices.filter(v=>v.lang.toLowerCase().startsWith(LANG));
-   const v0=pickVoice();let v=v0;if(who===1&&pool.length>1)v=pool.find(x=>x!==v0)||v0;if(v)u.voice=v;
-   u.pitch=who===1&&v===v0?0.78:1;u.rate=P.settings.rate;u.onend=res;u.onerror=res;speechSynthesis.speak(u)}catch(e){res()}})}
+/* leitura: cada personagem já tem sua voz natural gravada no arquivo do
+   diálogo; speakAs toca o segmento da fala (ver speakReadLine) */
+function speakAs(t,si){return speakReadLine(t,si)}
 function isRead(t){const r=PR().read[t.id];return !!(r&&r.done)}
 function nextText(){return L.RPATH.find(t=>!isRead(t))||null}
 
@@ -554,7 +614,7 @@ function renderReadList(){view="home";detail=null;closeSheet();
      <button class="iconbtn" data-del="${i}" aria-label="Remover ${esc(w.t)}">×</button></div>`).join("")}</div>`:""}`;
   bindHead();syncNav();
   app.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>renderReader(b.dataset.r));
-  app.querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>speak(saved[+b.dataset.sv].t,true));
+  app.querySelectorAll("[data-sv]").forEach(b=>b.onclick=()=>speakSaved(saved[+b.dataset.sv]));
   app.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{const y=window.scrollY;saved.splice(+b.dataset.del,1);save();renderReadList();window.scrollTo({top:y})});
 }
 
@@ -591,8 +651,8 @@ function renderSettings(){view="home";detail=null;closeSheet();
     P=migrate({...o,lang:LANG});save();refreshStats();renderHome();toast("Progresso carregado")}).catch(()=>toast("Arquivo inválido"))};
   const a=document.getElementById("setAcc"),r=document.getElementById("setRate");
   a.value=acc();r.value=String(P.settings.rate);
-  a.onchange=()=>{P.settings["accent_"+LANG]=a.value;save();speak(L.sample)};
-  r.onchange=()=>{P.settings.rate=parseFloat(r.value);save();speak(L.sample)};
+  a.onchange=()=>{P.settings["accent_"+LANG]=a.value;save();speakSample()};
+  r.onchange=()=>{P.settings.rate=parseFloat(r.value);save();speakSample()};
   const md=document.getElementById("setMode");md.value=P.settings.typeMode?"dict":"mic";md.onchange=()=>{P.settings.typeMode=md.value==="dict";save()};
 }
 
@@ -620,7 +680,7 @@ function renderReader(id){view="read";detail={kind:"read",id};stopAll();top0();s
   pb.onclick=async()=>{if(pb.dataset.on){stopAll();return}
     const run=++readRun;pb.dataset.on="1";pb.innerHTML="Parar";
     for(let si=0;si<t.s.length;si++){if(run!==readRun)break;const el=rd.querySelector(`.rs[data-s="${si}"]`);el.classList.add("reading");
-      await speakAs(t.s[si][0],t.s[si][2]);el.classList.remove("reading")}
+      await speakAs(t,si);el.classList.remove("reading")}
     if(run===readRun){readRun++}delete pb.dataset.on;pb.innerHTML=`${spkSVG()} Ouvir o diálogo`};
   rd.addEventListener("click",e=>{const w=e.target.closest(".w");if(!w)return;
     const sel=getSelection();if(sel&&!sel.isCollapsed&&rd.contains(sel.anchorNode)&&sel.toString().trim().split(/\s+/).length>1)return;
@@ -643,7 +703,7 @@ function showWord(si,ti){if(!RD)return;const {t,toks}=RD,els=wordEls(si),w=els[t
    <span class="lab">Fala de ${esc(t.sp[t.s[si][2]][0])}</span><div class="sh-sent"><div lang="${LANG}">${esc(disp(t.s[si][0]))}</div><div class="muted">${esc(t.s[si][1])}</div></div>
    <div class="sh-acts"><button class="chip" data-a="hw">${spkSVG()} Ouvir</button><button class="chip" data-a="hs">${spkSVG()} Ouvir a frase</button>
     ${tr?`<button class="chip" data-a="sw">Salvar palavra</button>`:""}${ph?`<button class="chip" data-a="sp">Salvar expressão</button>`:""}</div>`,
-   {hw:()=>speak(w,true),hs:()=>speakAs(t.s[si][0],t.s[si][2]),sw:()=>saveItem(w,tr),sp:()=>saveItem(phText,ph.tr)})}
+   {hw:()=>speakReadWord(si,ti),hs:()=>speakAs(t,si),sw:()=>saveItem(w,tr),sp:()=>saveItem(phText,ph.tr)})}
 function showSel(ws){if(!RD)return;const {t,toks}=RD;
   const bySent={};ws.forEach(w=>{const si=+w.dataset.s,ti=+w.dataset.t;(bySent[si]=bySent[si]||[]).push(ti)});
   const sis=Object.keys(bySent).map(Number).sort((a,b)=>a-b);
@@ -662,7 +722,7 @@ function showSel(ws){if(!RD)return;const {t,toks}=RD;
    ${phs.length&&!(exact&&phs.length===1)?`<span class="lab">Expressões no trecho</span>${phs.map(p=>`<div class="sh-ph"><b lang="${LANG}">${esc(p.txt)}</b> = ${esc(p.tr)}</div>`).join("")}`:""}
    <span class="lab">Palavra por palavra</span><div class="wl">${words.slice(0,16).map(x=>`<span><b lang="${LANG}">${esc(x.w)}</b> ${esc(x.tr||"—")}</span>`).join("")}${words.length>16?"<span>…</span>":""}</div>
    <div class="sh-acts"><button class="chip" data-a="hs">${spkSVG()} Ouvir o trecho</button>${ws.length<=8?`<button class="chip" data-a="sv">Salvar trecho</button>`:""}</div>`,
-   {hs:()=>speak(text),sv:()=>saveItem(text,saveTr)})}
+   {hs:()=>speakReadSel(bySent),sv:()=>saveItem(text,saveTr)})}
 function openSheet(html,acts){let sh=document.getElementById("sheet");
   if(!sh){sh=document.createElement("div");sh.id="sheet";sh.className="sheet";sh.setAttribute("role","dialog");sh.setAttribute("aria-label","Tradução");document.body.appendChild(sh)}
   sh.innerHTML=`<div class="sheet-in">${html}</div>`;sh.hidden=false;document.body.classList.add("sheet-on");

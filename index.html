@@ -470,9 +470,18 @@ body.cover-on{overflow:hidden}
     var pl=HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play=function(){
       var el=this,args=arguments;
-      if(IOS&&cfg.ouvir!==false)sess('playback');
-      if(sinkOk(el))return el.setSinkId(cfg.out).catch(function(){}).then(function(){return pl.apply(el,args)});
-      return pl.apply(el,args);
+      /* Áudio natural também precisa soltar o microfone do fone antes de
+         tocar: com o mic aberto o celular mantém o modo de chamada e a voz
+         sai no alto-falante do aparelho (ou não sai). Espera curta para o
+         fone voltar ao modo de música. */
+      var wasHeld=!!held||!!lvlStream;
+      prepOut();
+      function go(){
+        if(sinkOk(el))return el.setSinkId(cfg.out).catch(function(){}).then(function(){return pl.apply(el,args)});
+        return pl.apply(el,args);
+      }
+      if(wasHeld&&!IOS)return new Promise(function(res){setTimeout(function(){res(go())},450)});
+      return go();
     };
   }
   var AC=window.AudioContext||window.webkitAudioContext,ctxs=[];
@@ -562,7 +571,7 @@ body.cover-on{overflow:hidden}
         o.frequency.value=660;g.gain.value=.15;o.connect(g);g.connect(c.destination);o.start();
         setTimeout(function(){o.stop();c.close()},250);
       }catch(e){}
-      try{if(window.speechSynthesis){var u=new SpeechSynthesisUtterance('Testing. One, two, three.');u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u)}}catch(e){}
+      try{var ta=new Audio('audio/teste-som.mp3');ta.play()}catch(e){}
     });
     $('foneClose').addEventListener('click',close);
     ov.addEventListener('click',function(e){if(e.target===ov)close()});
@@ -583,8 +592,10 @@ body.cover-on{overflow:hidden}
 <script src="dados10.js?v=202612111900"></script>
 <script src="dados11.js?v=202612111900"></script>
 <script src="dados12.js?v=202612111900"></script>
-<script src="vozes-en.js?v=vozes-2"></script>
-<script src="vozes-es.js?v=vozes-2"></script>
-<script src="app.js?v=vozes-2"></script>
+<script src="vozes-en.js?v=vozes-3"></script>
+<script src="vozes-es.js?v=vozes-3"></script>
+<script src="vozes-leitura-en.js?v=vozes-3"></script>
+<script src="vozes-leitura-es.js?v=vozes-3"></script>
+<script src="app.js?v=vozes-3"></script>
 </body>
 </html>
