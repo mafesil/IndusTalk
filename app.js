@@ -204,7 +204,50 @@ let _natAudio=null,_natTimer=null,_natFile=null,_natStop=null;
 /* Toca um trecho [start,end] de um MP3 natural. Pausa pela posição real do
    áudio (não pelo relógio): atraso de seek/buffer não corta o fim da frase.
    O end já inclui folga dentro do silêncio seguinte. */
+/* iPhone + fone Bluetooth: tocar pelo elemento <audio> depois do
+   reconhecimento quebra a rota (o iOS troca A2DP<->HFP e o som vai para o
+   aparelho; WebKit 321436/331689). No iOS o trecho toca via WebAudio
+   (AudioContext.destination), que mantém a rota do fone na sessão
+   play-and-record. Buffer decodificado em cache (último arquivo). */
+const _IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+let _waCtx=null,_waFile=null,_waBuf=null,_waSrc=null;
+function waCtx(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+  if(!_waCtx)_waCtx=new AC();
+  if(_waCtx.state==="suspended")_waCtx.resume().catch(()=>{});
+  return _waCtx}
+if(_IOS)document.addEventListener("pointerdown",()=>{try{waCtx()}catch(e){}},{capture:true});
+function playNatSegmentWA(file,start,end,rate){
+  return new Promise(res=>{
+    const ctx=waCtx();if(!ctx){res();return}
+    if(_natStop)_natStop();
+    let done=false,safety=null;
+    const finish=()=>{if(done)return;done=true;clearTimeout(safety);
+      if(_natStop===finish)_natStop=null;
+      if(_waSrc){try{_waSrc.onended=null;_waSrc.stop()}catch(e){}_waSrc=null}
+      res()};
+    _natStop=finish;
+    const play=buf=>{
+      if(done)return;
+      const from=Math.min(start,Math.max(0,buf.duration-0.05));
+      const dur=Math.max(0.05,Math.min(end,buf.duration)-from);
+      const src=ctx.createBufferSource();src.buffer=buf;
+      src.playbackRate.value=rate||1;src.connect(ctx.destination);
+      _waSrc=src;src.onended=finish;
+      safety=setTimeout(finish,dur*1000/(rate||1)+4000);
+      try{src.start(0,from,dur)}catch(e){finish()}};
+    if(_waFile===file&&_waBuf)play(_waBuf);
+    else fetch(file).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})
+      .then(ab=>ctx.decodeAudioData(ab))
+      .then(buf=>{_waFile=file;_waBuf=buf;play(buf)})
+      .catch(()=>{if(done)return;done=true;if(_natStop===finish)_natStop=null;
+        playNatSegmentHTML(file,start,end,rate).then(res)});
+  });
+}
 function playNatSegment(file,start,end,rate){
+  if(_IOS)return playNatSegmentWA(file,start,end,rate);
+  return playNatSegmentHTML(file,start,end,rate);
+}
+function playNatSegmentHTML(file,start,end,rate){
   return new Promise(res=>{
     try{
       if(!_natAudio){_natAudio=new Audio();_natAudio.preload="auto"}
@@ -329,6 +372,9 @@ function speakZone(container,onAnswer,opts={}){
     r.onerror=e=>{failed=true;if(e.error!=="aborted")err.innerHTML=`<div class="warnbox">${errMsg(e.error)||"Não foi possível ouvir agora ("+esc(e.error)+"). Tente de novo ou digite."}</div>`;
       if(e.error==="not-allowed"||e.error==="service-not-allowed"){P.settings.typeMode=true;save();const msg=err.innerHTML;speakZone(container,onAnswer,opts);container.querySelector(".err").innerHTML=msg}};
     r.onend=()=>{activeRec=null;mic.classList.remove("on");mic.setAttribute("aria-label","Falar");
+      /* iOS: a captura pode continuar aberta após o end (WebKit 331689),
+         prendendo a rota do fone Bluetooth; abort força liberar. */
+      try{r.abort()}catch(e){}
       if(gen!==screenGen||!container.isConnected)return;
       const text=finals.join(" ").trim();
       if(text){const cands=[text];if(finals.length===1)alts.slice(1).forEach(a=>cands.push(a));onAnswer(cands,text)}
@@ -651,7 +697,7 @@ function renderSettings(){view="home";detail=null;closeSheet();
     <label>Como responder <select id="setMode"><option value="mic">Microfone do app</option><option value="dict">Ditado do teclado</option></select></label>
     <div class="note">Para falar, permita o microfone quando o navegador pedir (no iPhone, use o Safari; no computador, Chrome ou Edge). O medidor de “desvio” funciona como um alarme de vibração: até 20 mm/s a pronúncia está normal, acima de 25 mm/s é alarme e vale repetir.</div>
     <div class="note">O progresso de cada idioma fica guardado neste navegador. Para levar para outro aparelho, salve um arquivo aqui e carregue no outro.</div>
-    <div class="note">Versão 2026-12-17</div>
+    <div class="note">Versão 2026-12-17 · fone v2</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="bkSave">Salvar progresso</button><button class="btn ghost" id="bkLoad">Carregar progresso</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
   </div>`;
   bindHead();syncNav();

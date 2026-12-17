@@ -404,7 +404,7 @@ body.cover-on{overflow:hidden}
   /* iPhone: sessão de áudio do Safari. 'playback' = só tocar (sai no fone em qualidade normal); 'auto' = permite o microfone */
   function sess(t){try{if(navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}}
   var origGUM=md&&md.getUserMedia?md.getUserMedia.bind(md):null;
-  var held=null,holding=null,noHold=false,failAt=0,onClose=null,recSess=false;
+  var held=null,holding=null,noHold=false,failAt=0,onClose=null,recSess=false,micUsed=false;
 
   function live(s){return s&&s.getAudioTracks().some(function(t){return t.readyState==='live'})}
   function audioC(){var a={echoCancellation:true,noiseSuppression:true,autoGainControl:true};if(cfg.mic)a.deviceId={ideal:cfg.mic};return a}
@@ -444,12 +444,12 @@ body.cover-on{overflow:hidden}
       if(!self.__foneErr){
         self.__foneErr=true;
         /* Solta o microfone do fone quando termina de ouvir: assim a voz do app volta a sair pelo fone em qualidade normal */
-        self.addEventListener('end',function(){if(IOS&&recSess){recSess=false;sess('playback')}setTimeout(function(){if(!holding)release()},150)});
+        self.addEventListener('end',function(){recSess=false;setTimeout(function(){if(!holding)release()},150)});
         self.addEventListener('error',function(ev){
           if(ev&&ev.error==='audio-capture'&&held){noHold=true;release();msg('O aparelho não deixou usar dois microfones ao mesmo tempo. Toque no microfone de novo.')}
         });
       }
-      if(IOS){sess('play-and-record');recSess=true;
+      if(IOS){sess('play-and-record');recSess=true;micUsed=true;
         var goIos=function(){try{st.apply(self,args)}catch(e){}};
         setTimeout(goIos,300);return}
       if(!cfg.on||noHold||live(held))return st.apply(self,args);
@@ -461,7 +461,7 @@ body.cover-on{overflow:hidden}
   });
 
   /* Antes de a voz do app falar: fecha o microfone e volta o som para o modo normal (sai no fone) */
-  function prepOut(){release();if(typeof stopLvl==='function'&&lvlStream)stopLvl();if(IOS&&cfg.ouvir!==false)sess('playback')}
+  function prepOut(){release();if(typeof stopLvl==='function'&&lvlStream)stopLvl();if(IOS&&!micUsed&&cfg.ouvir!==false)sess('playback')}
   /* Saída de som: aplica o dispositivo escolhido a áudios e AudioContext (onde o navegador permite) */
   function sinkOk(el){return cfg.out&&el&&typeof el.setSinkId==='function'&&el.sinkId!==cfg.out}
   if(window.HTMLMediaElement&&HTMLMediaElement.prototype.play){
@@ -534,7 +534,7 @@ body.cover-on{overflow:hidden}
         var buf=new Uint8Array(an.fftSize);
         (function loop(){an.getByteTimeDomainData(buf);var m=0;for(var i=0;i<buf.length;i++){var v=Math.abs(buf[i]-128);if(v>m)m=v}$('foneLvl').style.width=Math.min(100,m*1.6)+'%';lvlRaf=requestAnimationFrame(loop)})();
       }catch(e){}
-      if(IOS)setTimeout(function(){if(lvlStream===s){stopLvl();sess('playback');msg('Teste do microfone encerrado.')}},6000);
+      if(IOS)setTimeout(function(){if(lvlStream===s){stopLvl();if(!micUsed)sess('playback');msg('Teste do microfone encerrado.')}},6000);
       return list();
     }).catch(function(e){msg('Não foi possível abrir o microfone: '+(e&&e.name==='NotAllowedError'?'permissão negada. Libere o microfone nas configurações do navegador.':(e&&e.message||'erro')))});
   }
@@ -543,7 +543,7 @@ body.cover-on{overflow:hidden}
     if(IOS){$('foneOuvir').checked=cfg.ouvir!==false;$('foneIos').style.display='block';$('foneAnd').style.display='none';$('foneOutWrap').style.display='none';$('foneNeed').style.display='none';$('foneLvlWrap').style.display='none';$('foneOutNote').style.display='none';$('foneOuvir').focus();return}
     list().then(startLvl);$('foneOn').focus();
   }
-  function close(){stopLvl();if(IOS)sess('playback');ov.classList.remove('on');paint();failAt=0;release();if(onClose){var f=onClose;onClose=null;try{f()}catch(e){}}}
+  function close(){stopLvl();if(IOS&&!micUsed)sess('playback');ov.classList.remove('on');paint();failAt=0;release();if(onClose){var f=onClose;onClose=null;try{f()}catch(e){}}}
   function paint(){var on=IOS?cfg.ouvir!==false:!!cfg.on;var b=$('foneBtn');if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}}
 
   function init(){
@@ -563,7 +563,7 @@ body.cover-on{overflow:hidden}
     $('foneMic').addEventListener('change',function(){cfg.mic=this.value;save();release();startLvl()});
     $('foneOut').addEventListener('change',function(){cfg.out=this.value;save();applyOut()});
     $('foneTest').addEventListener('click',function(){
-      stopLvl();release();if(IOS)sess('playback');else setTimeout(function(){if(ov.classList.contains('on'))startLvl()},3500);
+      stopLvl();release();if(IOS){if(!micUsed)sess('playback')}else setTimeout(function(){if(ov.classList.contains('on'))startLvl()},3500);
       try{
         if(!window.__testCtx||window.__testCtx.state==='closed')window.__testCtx=new (window.AudioContext||AC)();
         var c=window.__testCtx;if(c.resume)c.resume();
@@ -580,22 +580,22 @@ body.cover-on{overflow:hidden}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
-<script src="dados1.js?v=vozes-7"></script>
-<script src="dados2.js?v=vozes-7"></script>
-<script src="dados3.js?v=vozes-7"></script>
-<script src="dados4.js?v=vozes-7"></script>
-<script src="dados5.js?v=vozes-7"></script>
-<script src="dados6.js?v=vozes-7"></script>
-<script src="dados7.js?v=vozes-7"></script>
-<script src="dados8.js?v=vozes-7"></script>
-<script src="dados9.js?v=vozes-7"></script>
-<script src="dados10.js?v=vozes-7"></script>
-<script src="dados11.js?v=vozes-7"></script>
-<script src="dados12.js?v=vozes-7"></script>
-<script src="vozes-en.js?v=vozes-7"></script>
-<script src="vozes-es.js?v=vozes-7"></script>
-<script src="vozes-leitura-en.js?v=vozes-7"></script>
-<script src="vozes-leitura-es.js?v=vozes-7"></script>
-<script src="app.js?v=vozes-7"></script>
+<script src="dados1.js?v=vozes-8"></script>
+<script src="dados2.js?v=vozes-8"></script>
+<script src="dados3.js?v=vozes-8"></script>
+<script src="dados4.js?v=vozes-8"></script>
+<script src="dados5.js?v=vozes-8"></script>
+<script src="dados6.js?v=vozes-8"></script>
+<script src="dados7.js?v=vozes-8"></script>
+<script src="dados8.js?v=vozes-8"></script>
+<script src="dados9.js?v=vozes-8"></script>
+<script src="dados10.js?v=vozes-8"></script>
+<script src="dados11.js?v=vozes-8"></script>
+<script src="dados12.js?v=vozes-8"></script>
+<script src="vozes-en.js?v=vozes-8"></script>
+<script src="vozes-es.js?v=vozes-8"></script>
+<script src="vozes-leitura-en.js?v=vozes-8"></script>
+<script src="vozes-leitura-es.js?v=vozes-8"></script>
+<script src="app.js?v=vozes-8"></script>
 </body>
 </html>
