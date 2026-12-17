@@ -1,0 +1,11 @@
+{
+  "name": "IndusTalk",
+  "short_name": "IndusTalk",
+  "description": "Inglês e espanhol falados para o dia a dia e a manutenção industrial.",
+  "lang": "pt-BR",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "background_color": "#EEEFEF",
+  "theme_color": "#861518"
+}

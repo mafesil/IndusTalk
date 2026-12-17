@@ -90,6 +90,7 @@ function migrate(o){const p=JSON.parse(JSON.stringify(DEFAULT));if(!o||typeof o!
   if(o.prog)for(const l in o.prog)p.prog[l]={scn:{},words:{},...o.prog[l]};
   if(o.scn||o.words){const e=p.prog.en;e.scn={...(o.scn||{}),...e.scn};e.words={...(o.words||{}),...e.words}}
   if(p.settings.accent){if(!p.settings.accent_en&&/^en/.test(p.settings.accent))p.settings.accent_en=p.settings.accent;delete p.settings.accent}
+  if(!p.settings.accentReset20261217){delete p.settings.accent_en;delete p.settings.accent_es;p.settings.accentReset20261217=true}
   delete p.settings.level;if(!LANGS[p.lang])p.lang="en";return p}
 let P=load();
 function load(){try{const r=localStorage.getItem(KEY);if(r)return migrate(JSON.parse(r))}catch(e){}return migrate(null)}
@@ -209,10 +210,14 @@ function playNatSegment(file,start,end,rate){
       if(_natStop)_natStop();
       clearTimeout(_natTimer);_natAudio.pause();
       _natAudio.playbackRate=rate||1;
-      let done=false,safety=null;
-      const finish=()=>{if(done)return;done=true;clearInterval(_natTimer);clearTimeout(safety);_natTimer=null;if(_natStop===finish)_natStop=null;try{_natAudio.pause()}catch(e){}res()};
+      let done=false,safety=null,loadT=null;
+      const finish=failed=>{if(done)return;done=true;clearInterval(_natTimer);clearTimeout(safety);clearTimeout(loadT);_natTimer=null;
+        if(_natStop===finish)_natStop=null;_natAudio.onerror=null;
+        if(failed){_natFile=null;try{toast("Não foi possível carregar o áudio. Verifique a conexão e tente de novo.")}catch(e){}}
+        try{_natAudio.pause()}catch(e){}res()};
       _natStop=finish;
-      const go=()=>{try{_natAudio.currentTime=start}catch(e){}
+      _natAudio.onerror=()=>finish(true);
+      const go=()=>{if(done)return;clearTimeout(loadT);try{_natAudio.currentTime=start}catch(e){}
         const p=_natAudio.play();
         if(p&&p.catch)p.catch(()=>{/* saída de som trocando (fone/microfone): tenta de novo */
           setTimeout(()=>{if(done)return;try{_natAudio.currentTime=start}catch(e){}
@@ -220,9 +225,9 @@ function playNatSegment(file,start,end,rate){
         clearInterval(_natTimer);
         _natTimer=setInterval(()=>{if(_natAudio.currentTime>=end||_natAudio.ended)finish()},40);
         safety=setTimeout(finish,Math.max(1500,(end-start)*1000/_natAudio.playbackRate+4000))};
-      if(_natFile!==file){_natFile=file;_natAudio.src=file;_natAudio.onloadedmetadata=go;_natAudio.load()}
+      if(_natFile!==file){_natFile=file;_natAudio.src=file;_natAudio.onloadedmetadata=go;loadT=setTimeout(()=>finish(true),8000);_natAudio.load()}
       else if(_natAudio.readyState>=1)go();
-      else{_natAudio.onloadedmetadata=go;_natAudio.load()}
+      else{_natAudio.onloadedmetadata=go;loadT=setTimeout(()=>finish(true),8000);_natAudio.load()}
     }catch(e){res()}
   });
 }
@@ -296,10 +301,12 @@ return new Promise(res=>{if(!("speechSynthesis" in window))return res();
    u.rate=slow?0.7:P.settings.rate;u.onend=res;u.onerror=res;speechSynthesis.speak(u)}catch(e){res()}})}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let activeRec=null;
+let screenGen=0,turnTimer=null,_vocabGen=0;
 function errMsg(code){return ({"not-allowed":"O navegador bloqueou o microfone. Toque no cadeado ao lado do endereço, em Microfone escolha Permitir, recarregue a página e volte para “Microfone do app” nos ajustes. Enquanto isso, passei para o modo ditado.","service-not-allowed":`O navegador não liberou o reconhecimento de voz. Passei para o modo ditado: toque na caixa abaixo, depois no microfone do teclado, e fale ${L.inLang}.`,"no-speech":"Não ouvi nada. Toque no microfone e fale de novo.","audio-capture":"Nenhum microfone encontrado. Conecte um microfone ou digite a resposta.","network":"O reconhecimento de voz precisa de internet. Verifique a conexão ou digite a resposta."})[code]}
 
 /* Componente: zona de fala (microfone + digitar) */
 function speakZone(container,onAnswer,opts={}){
+  const gen=screenGen;
   const tm=!SR||!!P.settings.typeMode;
   container.innerHTML=`<div class="miczone">
     ${tm?"":`<button class="mic" aria-label="Falar" title="Toque e fale ${L.inLang}">${micSVG()}</button>`}
@@ -322,6 +329,7 @@ function speakZone(container,onAnswer,opts={}){
     r.onerror=e=>{failed=true;if(e.error!=="aborted")err.innerHTML=`<div class="warnbox">${errMsg(e.error)||"Não foi possível ouvir agora ("+esc(e.error)+"). Tente de novo ou digite."}</div>`;
       if(e.error==="not-allowed"||e.error==="service-not-allowed"){P.settings.typeMode=true;save();const msg=err.innerHTML;speakZone(container,onAnswer,opts);container.querySelector(".err").innerHTML=msg}};
     r.onend=()=>{activeRec=null;mic.classList.remove("on");mic.setAttribute("aria-label","Falar");
+      if(gen!==screenGen||!container.isConnected)return;
       const text=finals.join(" ").trim();
       if(text){const cands=[text];if(finals.length===1)alts.slice(1).forEach(a=>cands.push(a));onAnswer(cands,text)}
       else if(!failed){heard.textContent="Não ouvi nada. Toque e fale de novo."}};
@@ -329,7 +337,7 @@ function speakZone(container,onAnswer,opts={}){
   };
   return {setHeard:t=>{const h=container.querySelector(".heard");if(h)h.textContent=t},disable:v=>{const m=container.querySelector(".mic");if(m)m.disabled=v||!SR;const b=container.querySelector(".typebox button");if(b)b.disabled=!!v}};
 }
-function stopAll(){try{speechSynthesis.cancel()}catch(e){}try{if(typeof _natStop!=="undefined"&&_natStop)_natStop();else if(typeof _natAudio!=="undefined"&&_natAudio){clearInterval(_natTimer);_natAudio.pause()}}catch(e){}if(activeRec){try{activeRec.abort()}catch(e){}activeRec=null}}
+function stopAll(){screenGen++;_vocabGen++;clearTimeout(turnTimer);turnTimer=null;try{speechSynthesis.cancel()}catch(e){}try{if(typeof _natStop!=="undefined"&&_natStop)_natStop();else if(typeof _natAudio!=="undefined"&&_natAudio){clearInterval(_natTimer);_natAudio.pause()}}catch(e){}if(activeRec){try{activeRec.abort()}catch(e){}activeRec=null}}
 function micSVG(){return `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>`}
 function spkSVG(){return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>`}
 
@@ -439,14 +447,16 @@ function renderScenario(id){view="scn";detail={kind:"scn",id};stopAll();top0();s
   const chat=document.getElementById("chat"),turn=document.getElementById("turn");
   function show(nid){const n=s.nodes[nid];if(n.say){chat.appendChild(themBubble(n.say,n.pt));speak(n.say)}const hasW=n.replies.some(r=>r.wrong);
     turn.innerHTML=`<div class="turn"><h3>${hasW?`Sua vez: escolha a resposta que combina com a conversa e diga ${L.inLang}`:`Sua vez: diga uma destas respostas ${L.inLang}`}</h3>
-      ${n.replies.map((r,i)=>`<div class="opt" data-i="${i}"><span class="e" lang="${LANG}">${esc(disp(r.en))}</span><span class="p">${esc(r.pt)}</span>
+      ${n.replies.map((r,i)=>`<div class="opt" data-i="${i}" role="button" tabindex="0" aria-label="Ouvir a resposta: ${esc(disp(r.en))}"><span class="e" lang="${LANG}">${esc(disp(r.en))}</span><span class="p">${esc(r.pt)}</span>
        <span class="oa"><button class="chip" data-a="hear">${spkSVG()} Ouvir</button><button class="chip" data-a="pt" aria-pressed="false">Tradução</button></span></div>`).join("")}
       <div id="sz"></div><div id="res"></div></div>`;
     turn.querySelectorAll(".opt").forEach(o=>{const r=n.replies[+o.dataset.i];
       const tb=o.querySelector('[data-a="pt"]');tb.onclick=()=>{const on=o.classList.toggle("showpt");tb.setAttribute("aria-pressed",on)};
       o.querySelector('[data-a="hear"]').onclick=()=>speak(r.en,true);
-      o.onclick=e=>{if(!e.target.closest("button"))speak(r.en,true)}; /* tocar na resposta também ouve */});
+      o.onclick=e=>{if(!e.target.closest("button"))speak(r.en,true)}; /* tocar na resposta também ouve */
+      o.onkeydown=e=>{if((e.key==="Enter"||e.key===" ")&&!e.target.closest("button")){e.preventDefault();speak(r.en,true)}}});
     const res=turn.querySelector("#res");
+    const gen=screenGen;
     const zone=speakZone(turn.querySelector("#sz"),(cands,text)=>{
       const m=matchReply(cands,n.replies);
       if(!m||!m.ok){res.innerHTML=`<div class="warnbox">Entendi: “${esc(disp(text))}”. Isso ainda não responde a ${esc(s.partner)}. ${m?`A mais próxima é: <b>${esc(disp(m.r.en))}</b>`:""} Tente de novo.</div>`;return}
@@ -455,7 +465,7 @@ function renderScenario(id){view="scn";detail={kind:"scn",id};stopAll();top0();s
       chat.appendChild(meBubble(m.said));
       const fb=document.createElement("div");fb.className="fb";fb.innerHTML=gaugeHTML(m.sim)+(m.sim<.9?`<div style="margin-top:6px">Modelo: ${wordsHTML(m.said,m.r.en)}</div>`:"");chat.appendChild(fb);
       turn.innerHTML="";toast(`+${gain} XP`);scrollEnd();
-      setTimeout(()=>{if(m.r.next==="END")finish();else{node=m.r.next;show(node);scrollEnd()}},1300);
+      turnTimer=setTimeout(()=>{if(gen!==screenGen)return;if(m.r.next==="END")finish();else{node=m.r.next;show(node);scrollEnd()}},1300);
     });
     scrollEnd();}
   function finish(){const avg=sims.length?sims.reduce((a,b)=>a+b,0)/sims.length:0;addXP(30);xp+=30;
@@ -480,7 +490,7 @@ function renderUnit(id){view="unit";detail={kind:"unit",id};stopAll();top0();syn
    <div class="tx"><b lang="${LANG}">${esc(disp(t[0]))}</b><div class="tp">${esc(t[1])} · <i lang="${LANG}">${esc(disp(t[2]))}</i></div></div>
    <div class="dots" title="${c} de 3 acertos">${[0,1,2].map(k=>`<i class="${k<c?"f":""}"></i>`).join("")}</div></div>`}).join("")}</div>`;
   app.querySelector(".back").onclick=()=>{homeTab="vocab";renderHome()};
-  app.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{const t=u.terms[+b.dataset.i];speak(t[0]).then(()=>speak(t[2]))});
+  app.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{const t=u.terms[+b.dataset.i],gen=++_vocabGen;speak(t[0]).then(()=>{if(gen===_vocabGen)speak(t[2])})});
   document.getElementById("go").onclick=()=>renderLesson(u.id);
 }
 function renderLesson(uid){view="lesson";detail={kind:"unit",id:uid};stopAll();top0();syncNav();const u=UNITS.find(x=>x.id===uid),W=PR().words;
@@ -639,8 +649,9 @@ function renderSettings(){view="home";detail=null;closeSheet();
   <div class="settings" style="margin-top:6px">
     <label>Velocidade da voz <select id="setRate"><option value="0.8">Devagar</option><option value="0.95">Normal</option><option value="1.1">Rápida</option></select></label>
     <label>Como responder <select id="setMode"><option value="mic">Microfone do app</option><option value="dict">Ditado do teclado</option></select></label>
-    <div class="note">Para falar, use Chrome ou Edge e permita o microfone. O medidor de “desvio” funciona como um alarme de vibração: até 20 mm/s a pronúncia está normal, acima de 25 mm/s é alarme e vale repetir.</div>
+    <div class="note">Para falar, permita o microfone quando o navegador pedir (no iPhone, use o Safari; no computador, Chrome ou Edge). O medidor de “desvio” funciona como um alarme de vibração: até 20 mm/s a pronúncia está normal, acima de 25 mm/s é alarme e vale repetir.</div>
     <div class="note">O progresso de cada idioma fica guardado neste navegador. Para levar para outro aparelho, salve um arquivo aqui e carregue no outro.</div>
+    <div class="note">Versão 2026-12-17</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="bkSave">Salvar progresso</button><button class="btn ghost" id="bkLoad">Carregar progresso</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
   </div>`;
   bindHead();syncNav();
@@ -659,7 +670,7 @@ let RD=null;
 function renderReader(id){view="read";detail={kind:"read",id};stopAll();top0();syncNav();const t=L.R.find(x=>x.id===id);
   const toks=[];
   const body=t.s.map(([s,p,who],si)=>{let ti=0;toks[si]=rtok(s);
-    const inner=s.split(/([\p{L}\p{N}'’-]+)/u).map((part,j)=>j%2?`<span class="w" data-s="${si}" data-t="${ti++}">${esc(disp(part))}</span>`:esc(part)).join("");
+    const inner=s.split(/([\p{L}\p{N}'’-]+)/u).map((part,j)=>j%2?`<span class="w" data-s="${si}" data-t="${ti++}" role="button" tabindex="0" aria-label="Ver a palavra ${esc(disp(part))}">${esc(disp(part))}</span>`:esc(part)).join("");
     return `<div class="dl ${who?"r":"l"}"><div class="dwho">${esc(t.sp[who][0])}</div><div class="bub"><span class="rs" data-s="${si}">${inner}<span class="spt" lang="pt-BR">${esc(p)}</span></span></div></div>`}).join("");
   RD={t,toks};
   const i=L.RPATH.indexOf(t),nx=L.RPATH.slice(i+1).find(x=>!isRead(x))||null;
@@ -680,6 +691,7 @@ function renderReader(id){view="read";detail={kind:"read",id};stopAll();top0();s
     for(let si=0;si<t.s.length;si++){if(run!==readRun)break;const el=rd.querySelector(`.rs[data-s="${si}"]`);el.classList.add("reading");
       await speakAs(t,si);el.classList.remove("reading")}
     if(run===readRun){readRun++}delete pb.dataset.on;pb.innerHTML=`${spkSVG()} Ouvir o diálogo`};
+  rd.addEventListener("keydown",e=>{const w=e.target.closest(".w");if(!w||(e.key!=="Enter"&&e.key!==" "))return;e.preventDefault();showWord(+w.dataset.s,+w.dataset.t)});
   rd.addEventListener("click",e=>{const w=e.target.closest(".w");if(!w)return;
     const sel=getSelection();if(sel&&!sel.isCollapsed&&rd.contains(sel.anchorNode)&&sel.toString().trim().split(/\s+/).length>1)return;
     showWord(+w.dataset.s,+w.dataset.t)});
@@ -744,4 +756,5 @@ const _renderHome=renderHome;renderHome=function(keep){closeSheet();
 document.getElementById("coverArt").innerHTML=coverArt();
 setLang(P.lang);refreshStats();renderHome();openCover();
 
+window.__bootDone=true;
 ;(function(){var b=document.getElementById("bootMsg");if(b&&b.textContent.indexOf("Carregando")===0)b.remove()})();
