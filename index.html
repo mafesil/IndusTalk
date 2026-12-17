@@ -462,13 +462,6 @@ body.cover-on{overflow:hidden}
 
   /* Antes de a voz do app falar: fecha o microfone e volta o som para o modo normal (sai no fone) */
   function prepOut(){release();if(typeof stopLvl==='function'&&lvlStream)stopLvl();if(IOS&&cfg.ouvir!==false)sess('playback')}
-  try{
-    if(window.speechSynthesis&&speechSynthesis.speak){
-      var sp=speechSynthesis.speak.bind(speechSynthesis);
-      speechSynthesis.speak=function(u){prepOut();return sp(u)};
-    }
-  }catch(e){}
-
   /* Saída de som: aplica o dispositivo escolhido a áudios e AudioContext (onde o navegador permite) */
   function sinkOk(el){return cfg.out&&el&&typeof el.setSinkId==='function'&&el.sinkId!==cfg.out}
   if(window.HTMLMediaElement&&HTMLMediaElement.prototype.play){
@@ -587,22 +580,22 @@ body.cover-on{overflow:hidden}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
 })();
 </script>
-<script src="dados1.js?v=vozes-6"></script>
-<script src="dados2.js?v=vozes-6"></script>
-<script src="dados3.js?v=vozes-6"></script>
-<script src="dados4.js?v=vozes-6"></script>
-<script src="dados5.js?v=vozes-6"></script>
-<script src="dados6.js?v=vozes-6"></script>
-<script src="dados7.js?v=vozes-6"></script>
-<script src="dados8.js?v=vozes-6"></script>
-<script src="dados9.js?v=vozes-6"></script>
-<script src="dados10.js?v=vozes-6"></script>
-<script src="dados11.js?v=vozes-6"></script>
-<script src="dados12.js?v=vozes-6"></script>
-<script src="vozes-en.js?v=vozes-6"></script>
-<script src="vozes-es.js?v=vozes-6"></script>
-<script src="vozes-leitura-en.js?v=vozes-6"></script>
-<script src="vozes-leitura-es.js?v=vozes-6"></script>
-<script src="app.js?v=vozes-6"></script>
+<script src="dados1.js?v=vozes-7"></script>
+<script src="dados2.js?v=vozes-7"></script>
+<script src="dados3.js?v=vozes-7"></script>
+<script src="dados4.js?v=vozes-7"></script>
+<script src="dados5.js?v=vozes-7"></script>
+<script src="dados6.js?v=vozes-7"></script>
+<script src="dados7.js?v=vozes-7"></script>
+<script src="dados8.js?v=vozes-7"></script>
+<script src="dados9.js?v=vozes-7"></script>
+<script src="dados10.js?v=vozes-7"></script>
+<script src="dados11.js?v=vozes-7"></script>
+<script src="dados12.js?v=vozes-7"></script>
+<script src="vozes-en.js?v=vozes-7"></script>
+<script src="vozes-es.js?v=vozes-7"></script>
+<script src="vozes-leitura-en.js?v=vozes-7"></script>
+<script src="vozes-leitura-es.js?v=vozes-7"></script>
+<script src="app.js?v=vozes-7"></script>
 </body>
 </html>

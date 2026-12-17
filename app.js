@@ -65,12 +65,12 @@ const LANGS={
    accents:[["en-US","Americano"],["en-GB","Britânico"]],
    hello:"Do “nice to meet you” ao chão de fábrica.",sample:"Hello! Nice to meet you.",
    vocabD:"Em ordem de nível: frases do dia a dia, os verbos mais usados (get, go, make, do, have, take, keep, put, give…), phrasal verbs, expressões e termos técnicos.",
-   voiceRe:/natural|neural|google|samantha|aria|jenny|guy|daniel|serena|libby|ryan/i,S:SCN_EN,U:UNITS_EN},
+   S:SCN_EN,U:UNITS_EN},
  es:{code:"es",name:"Espanhol",native:"Español",brand:"IndusTalk Español",inLang:"em espanhol",
    accents:[["es-MX","México"],["es-ES","Espanha"]],
    hello:"Do “mucho gusto” ao chão de fábrica.",sample:"¡Hola! Mucho gusto.",
    vocabD:"Em ordem de nível: frases do dia a dia, os verbos mais usados (tener, hacer, ir, poner, dar, quedar, llevar, echar…), verbos com preposição, modismos e termos técnicos.",
-   voiceRe:/natural|neural|google|monica|paulina|jorge|helena|laura|elvira|alvaro|dalia|sabina/i,S:SCN_ES,U:UNITS_ES}
+   S:SCN_ES,U:UNITS_ES}
 };
 for(const k in LANGS){const Lg=LANGS[k];
   Lg.S.forEach(s=>{s.lv=s.lv||SCN_LV[s.id]||3;s.level=LEVELS[s.lv][0];s.cat=s.cat||"work";s.vib=s.cat==="vib"||VIB_IDS.has(s.id)});
@@ -192,13 +192,14 @@ function wordsHTML(said,target){const u=new Set(norm(said));
   return `<div class="words" lang="${LANG}">`+disp(target).split(/\s+/).map(w=>{const toks=norm(w);const ok=!toks.length||toks.every(t=>u.has(t));return `<span class="w ${ok?"":"miss"}">${esc(w)}</span>`}).join(" ")+`</div>`}
 
 /* =========================================================
-   VOZ: síntese (TTS) e reconhecimento (STT)
+   VOZ: só áudio natural gravado (sem voz robótica do navegador)
+   e reconhecimento de fala (microfone)
    ========================================================= */
-let voices=[];
-function loadVoices(){try{voices=speechSynthesis.getVoices()}catch(e){}}
-if("speechSynthesis" in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
-function pickVoice(){const lang=acc().toLowerCase();const pref=voices.filter(v=>v.lang.replace("_","-").toLowerCase().startsWith(lang));
-  return pref.find(v=>L.voiceRe.test(v.name))||pref[0]||voices.find(v=>v.lang.toLowerCase().startsWith(LANG))}
+let _noAudioAt=0;
+/* Texto fora dos mapas naturais: silêncio + aviso discreto, nunca TTS. */
+function noAudio(){const now=Date.now();
+  if(now-_noAudioAt>2500){_noAudioAt=now;try{toast("Áudio não disponível para este trecho")}catch(e){}}
+  return Promise.resolve()}
 let _natAudio=null,_natTimer=null,_natFile=null,_natStop=null;
 /* Toca um trecho [start,end] de um MP3 natural. Pausa pela posição real do
    áudio (não pelo relógio): atraso de seek/buffer não corta o fim da frase.
@@ -258,11 +259,12 @@ function speakReadWord(si,ti){if(!RD)return Promise.resolve();
   const p=playReadRange(RD.t.id,si,ti,ti,0.75);
   return p||speak(wordEls(si)[ti].textContent,true)}
 async function speakReadSel(bySent){
-  const sis=Object.keys(bySent).map(Number).sort((a,b)=>a-b);let played=false;
+  const sis=Object.keys(bySent).map(Number).sort((a,b)=>a-b);let played=false,missing=false;
   for(const si of sis){const a=Math.min(...bySent[si]),b=Math.max(...bySent[si]);
     const p=playReadRange(RD.t.id,si,a,b,P.settings.rate);
-    if(p){played=true;await p}}
+    if(p){played=true;await p}else missing=true}
   if(!played)await speak(sis.map(si=>RD.t.s[si][0]).join(" "));
+  else if(missing)await noAudio();
 }
 /* Minhas palavras: localiza o trecho salvo no diálogo de origem (pelo título)
    ou em qualquer diálogo, nos dois idiomas, e toca o sub-trecho natural. */
@@ -287,7 +289,7 @@ function findSaved(item){
 function speakSaved(item){
   const f=findSaved(item);
   if(f){const p=playReadRange(f.id,f.si,f.ti0,f.ti1,0.75,f.lang);if(p)return p}
-  return speak(item.t,true); /* não localizado: mapa de conversas ou, em último caso, TTS */
+  return speak(item.t,true); /* não localizado: mapa de conversas ou silêncio + aviso */
 }
 /* amostra dos ajustes: arquivo natural próprio (a velocidade vale; o sotaque
    não muda a voz natural gravada) */
@@ -296,9 +298,7 @@ function speakSample(){
   return playNatSegment(file,0,99,P.settings.rate);
 }
 function speak(text,slow){const nat=speakNatural(text,slow);if(nat)return nat;
-return new Promise(res=>{if(!("speechSynthesis" in window))return res();
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).replace(/’/g,"'"));u.lang=acc();const v=pickVoice();if(v)u.voice=v;
-   u.rate=slow?0.7:P.settings.rate;u.onend=res;u.onerror=res;speechSynthesis.speak(u)}catch(e){res()}})}
+  return noAudio()}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 let activeRec=null;
 let screenGen=0,turnTimer=null,_vocabGen=0;
@@ -320,7 +320,7 @@ function speakZone(container,onAnswer,opts={}){
   tb.querySelector("button").onclick=submitTyped; inp.onkeydown=e=>{if(e.key==="Enter")submitTyped()};
   if(mic)mic.onclick=()=>{
     if(activeRec){try{activeRec.stop()}catch(e){}return}
-    err.innerHTML="";try{speechSynthesis.cancel()}catch(e){}
+    err.innerHTML="";try{if(_natStop)_natStop()}catch(e){}
     const r=new SR();r.lang=acc();r.interimResults=true;r.maxAlternatives=3;r.continuous=false;
     let finals=[],alts=[],failed=false;
     r.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const res=e.results[i];
@@ -337,7 +337,7 @@ function speakZone(container,onAnswer,opts={}){
   };
   return {setHeard:t=>{const h=container.querySelector(".heard");if(h)h.textContent=t},disable:v=>{const m=container.querySelector(".mic");if(m)m.disabled=v||!SR;const b=container.querySelector(".typebox button");if(b)b.disabled=!!v}};
 }
-function stopAll(){screenGen++;_vocabGen++;clearTimeout(turnTimer);turnTimer=null;try{speechSynthesis.cancel()}catch(e){}try{if(typeof _natStop!=="undefined"&&_natStop)_natStop();else if(typeof _natAudio!=="undefined"&&_natAudio){clearInterval(_natTimer);_natAudio.pause()}}catch(e){}if(activeRec){try{activeRec.abort()}catch(e){}activeRec=null}}
+function stopAll(){screenGen++;_vocabGen++;clearTimeout(turnTimer);turnTimer=null;try{if(typeof _natStop!=="undefined"&&_natStop)_natStop();else if(typeof _natAudio!=="undefined"&&_natAudio){clearInterval(_natTimer);_natAudio.pause()}}catch(e){}if(activeRec){try{activeRec.abort()}catch(e){}activeRec=null}}
 function micSVG(){return `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>`}
 function spkSVG(){return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>`}
 
