@@ -67,7 +67,7 @@ const LANGS={
    vocabD:"Em ordem de nível: frases do dia a dia, os verbos mais usados (get, go, make, do, have, take, keep, put, give…), phrasal verbs, expressões e termos técnicos.",
    voiceRe:/natural|neural|google|samantha|aria|jenny|guy|daniel|serena|libby|ryan/i,S:SCN_EN,U:UNITS_EN},
  es:{code:"es",name:"Espanhol",native:"Español",brand:"IndusTalk Español",inLang:"em espanhol",
-   accents:[["es-ES","Espanha"],["es-MX","México"]],
+   accents:[["es-MX","México"],["es-ES","Espanha"]],
    hello:"Do “mucho gusto” ao chão de fábrica.",sample:"¡Hola! Mucho gusto.",
    vocabD:"Em ordem de nível: frases do dia a dia, os verbos mais usados (tener, hacer, ir, poner, dar, quedar, llevar, echar…), verbos com preposição, modismos e termos técnicos.",
    voiceRe:/natural|neural|google|monica|paulina|jorge|helena|laura|elvira|alvaro|dalia|sabina/i,S:SCN_ES,U:UNITS_ES}
@@ -637,7 +637,6 @@ function renderSettings(){view="home";detail=null;closeSheet();
   app.innerHTML=`${homeHead()}
   <h2 class="sec">Ajustes</h2>
   <div class="settings" style="margin-top:6px">
-    <label>Sotaque da voz <select id="setAcc">${L.accents.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select></label>
     <label>Velocidade da voz <select id="setRate"><option value="0.8">Devagar</option><option value="0.95">Normal</option><option value="1.1">Rápida</option></select></label>
     <label>Como responder <select id="setMode"><option value="mic">Microfone do app</option><option value="dict">Ditado do teclado</option></select></label>
     <div class="note">Para falar, use Chrome ou Edge e permita o microfone. O medidor de “desvio” funciona como um alarme de vibração: até 20 mm/s a pronúncia está normal, acima de 25 mm/s é alarme e vale repetir.</div>
@@ -649,9 +648,8 @@ function renderSettings(){view="home";detail=null;closeSheet();
   const bf=document.getElementById("bkFile");document.getElementById("bkLoad").onclick=()=>bf.click();
   bf.onchange=()=>{const f=bf.files[0];if(!f)return;f.text().then(t=>{const o=JSON.parse(t);if(typeof o!=="object"||typeof o.xp!=="number")throw 0;
     P=migrate({...o,lang:LANG});save();refreshStats();renderHome();toast("Progresso carregado")}).catch(()=>toast("Arquivo inválido"))};
-  const a=document.getElementById("setAcc"),r=document.getElementById("setRate");
-  a.value=acc();r.value=String(P.settings.rate);
-  a.onchange=()=>{P.settings["accent_"+LANG]=a.value;save();speakSample()};
+  const r=document.getElementById("setRate");
+  r.value=String(P.settings.rate);
   r.onchange=()=>{P.settings.rate=parseFloat(r.value);save();speakSample()};
   const md=document.getElementById("setMode");md.value=P.settings.typeMode?"dict":"mic";md.onchange=()=>{P.settings.typeMode=md.value==="dict";save()};
 }
