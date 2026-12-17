@@ -401,7 +401,7 @@ body.cover-on{overflow:hidden}
   /* iPhone: sessão de áudio do Safari. 'playback' = só tocar (sai no fone em qualidade normal); 'auto' = permite o microfone */
   function sess(t){try{if(navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}}
   var origGUM=md&&md.getUserMedia?md.getUserMedia.bind(md):null;
-  var held=null,holding=null,noHold=false,failAt=0,onClose=null;
+  var held=null,holding=null,noHold=false,failAt=0,onClose=null,recSess=false;
 
   function live(s){return s&&s.getAudioTracks().some(function(t){return t.readyState==='live'})}
   function audioC(){var a={echoCancellation:true,noiseSuppression:true,autoGainControl:true};if(cfg.mic)a.deviceId={ideal:cfg.mic};return a}
@@ -441,12 +441,14 @@ body.cover-on{overflow:hidden}
       if(!self.__foneErr){
         self.__foneErr=true;
         /* Solta o microfone do fone quando termina de ouvir: assim a voz do app volta a sair pelo fone em qualidade normal */
-        self.addEventListener('end',function(){setTimeout(function(){if(!holding)release()},150)});
+        self.addEventListener('end',function(){if(IOS&&recSess){recSess=false;sess('playback')}setTimeout(function(){if(!holding)release()},150)});
         self.addEventListener('error',function(ev){
           if(ev&&ev.error==='audio-capture'&&held){noHold=true;release();msg('O aparelho não deixou usar dois microfones ao mesmo tempo. Toque no microfone de novo.')}
         });
       }
-      if(IOS){sess('auto');return st.apply(self,args)}
+      if(IOS){sess('play-and-record');recSess=true;
+        var goIos=function(){try{st.apply(self,args)}catch(e){}};
+        setTimeout(goIos,300);return}
       if(!cfg.on||noHold||live(held))return st.apply(self,args);
       var done=false;
       function go(){if(done)return;done=true;try{st.apply(self,args)}catch(e){}}
@@ -474,13 +476,13 @@ body.cover-on{overflow:hidden}
          tocar: com o mic aberto o celular mantém o modo de chamada e a voz
          sai no alto-falante do aparelho (ou não sai). Espera curta para o
          fone voltar ao modo de música. */
-      var wasHeld=!!held||!!lvlStream;
+      var wasHeld=!!held||!!lvlStream||recSess;recSess=false;
       prepOut();
       function go(){
         if(sinkOk(el))return el.setSinkId(cfg.out).catch(function(){}).then(function(){return pl.apply(el,args)});
         return pl.apply(el,args);
       }
-      if(wasHeld&&!IOS)return new Promise(function(res){setTimeout(function(){res(go())},450)});
+      if(wasHeld)return new Promise(function(res){setTimeout(function(){res(go())},450)});
       return go();
     };
   }
@@ -592,10 +594,10 @@ body.cover-on{overflow:hidden}
 <script src="dados10.js?v=202612111900"></script>
 <script src="dados11.js?v=202612111900"></script>
 <script src="dados12.js?v=202612111900"></script>
-<script src="vozes-en.js?v=vozes-4"></script>
-<script src="vozes-es.js?v=vozes-4"></script>
-<script src="vozes-leitura-en.js?v=vozes-4"></script>
-<script src="vozes-leitura-es.js?v=vozes-4"></script>
-<script src="app.js?v=vozes-4"></script>
+<script src="vozes-en.js?v=vozes-5"></script>
+<script src="vozes-es.js?v=vozes-5"></script>
+<script src="vozes-leitura-en.js?v=vozes-5"></script>
+<script src="vozes-leitura-es.js?v=vozes-5"></script>
+<script src="app.js?v=vozes-5"></script>
 </body>
 </html>
