@@ -697,7 +697,7 @@ function renderSettings(){view="home";detail=null;closeSheet();
     <label>Como responder <select id="setMode"><option value="mic">Microfone do app</option><option value="dict">Ditado do teclado</option></select></label>
     <div class="note">Para falar, permita o microfone quando o navegador pedir (no iPhone, use o Safari; no computador, Chrome ou Edge). O medidor de “desvio” funciona como um alarme de vibração: até 20 mm/s a pronúncia está normal, acima de 25 mm/s é alarme e vale repetir.</div>
     <div class="note">O progresso de cada idioma fica guardado neste navegador. Para levar para outro aparelho, salve um arquivo aqui e carregue no outro.</div>
-    <div class="note">Versão 2026-12-17 · fone v2</div>
+    <div class="note">Versão 2026-12-17 · temas novos</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="bkSave">Salvar progresso</button><button class="btn ghost" id="bkLoad">Carregar progresso</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
   </div>`;
   bindHead();syncNav();
