@@ -184,13 +184,19 @@ function phonKey(w){
   return x.replace(/(.)\1+/g,"$1");
 }
 const NUM_HOMO={tree:"3",to:"2",too:"2",for:"4",ate:"8",won:"1",sex:"6"};
+/* ordinais que o reconhecedor troca por palavra comum (third ouvido como tree) */
+const ORD_HOMO={tree:"third",fist:"first",firs:"first",secon:"second",tree2:"third"};
 function tokenMatch(a,b){
   if(a===b)return 1;
   if(!a||!b)return 0;
   if(NUM_HOMO[a]===b||NUM_HOMO[b]===a)return .9; /* three ouvido como tree, etc. */
+  if(ORD_HOMO[a]===b||ORD_HOMO[b]===a)return .88;
   if(/\d/.test(a)||/\d/.test(b))return 0;
   const pa=phonKey(a),pb=phonKey(b);
   if(pa===pb&&Math.min(a.length,b.length)>=3)return .92;
+  /* brasileiro some com o h inicial (have -> ave) e troca th por d/s (this -> dis) */
+  if(pa.replace(/^h/,"")===pb.replace(/^h/,"")&&Math.min(a.length,b.length)>=3)return .9;
+  if(pa.replace(/^t/,"d")===pb||pb.replace(/^t/,"d")===pa||pa.replace(/^t/,"s")===pb||pb.replace(/^t/,"s")===pa)return .88;
   let best=1-lev([...a],[...b])/Math.max(a.length,b.length);
   if(pa.length>=3&&pb.length>=3)best=Math.max(best,(1-lev([...pa],[...pb])/Math.max(pa.length,pb.length))*.95);
   const mn=Math.min(a.length,b.length);
@@ -205,11 +211,20 @@ function similarity(said,target){const a=norm(said),b=norm(target);if(!a.length|
       cur[j]=Math.max(prev[j],cur[j-1],prev[j-1]+tokenMatch(a[i-1],b[j-1]))}
     prev=cur}
   let s=prev[b.length]/Math.max(a.length,b.length);
+  /* contenção: frase certa dentro de fala com repetição/autocorreção/filler
+     ("have, I have checked...") não pode ser punida pelas palavras a mais */
+  if(a.length>b.length)s=Math.max(s,Math.min(.94,prev[b.length]/b.length*.94));
   if(b.length<=3){const ca=a.join(" "),cb=b.join(" ");s=Math.max(s,1-lev([...ca],[...cb])/Math.max(ca.length,cb.length))}
   return Math.max(0,Math.min(1,s))}
 function phraseIn(u,p){if(!p.length)return false;
   const eq=(a,b)=>tokenMatch(a,b)>=.82;
-  for(let i=0;i+p.length<=u.length;i++){let ok=true;for(let j=0;j<p.length;j++){if(!eq(u[i+j],p[j])){ok=false;break}}if(ok)return true}return false}
+  /* palavras da chave na ordem, com até 2 palavras estranhas no meio
+     (o reconhecedor enfia filler onde não tinha) */
+  let j=0,gap=0;
+  for(let i=0;i<u.length&&j<p.length;i++){
+    if(eq(u[i],p[j])){j++;gap=0}
+    else if(j>0&&++gap>2){j=0;gap=0;i--}}
+  return j>=p.length}
 function keyCoverage(said,keys){const u=norm(said);let hit=0;
   for(const k of keys){if(k.split("|").some(alt=>phraseIn(u,norm(alt))))hit++}
   return keys.length?hit/keys.length:0}
@@ -223,9 +238,15 @@ function matchReply(cands,replies){let best=null,second=null;
     if(!best||score>best.score){if(best&&best.r!==r)second=best;best=m}
     else if(r!==best.r&&(!second||score>second.score))second=m}}
   if(best){best.margin=best.score-(second?second.score:0);
+    best.simMargin=best.sim-(second?second.sim:0);
     /* aceita pelo critério de sempre, ou quando uma opção ganha das outras
-       com folga clara mesmo com o reconhecimento trocando palavras */
-    best.ok=best.cov>=.6||best.score>=.5||(best.score>=.42&&best.margin>=.15&&best.cov>=.34)}
+       com folga clara mesmo com o reconhecimento trocando palavras; a
+       semelhança alta com folga também vale quando a palavra-chave foi
+       justamente a que o reconhecedor trocou (have, third) */
+    best.ok=best.cov>=.6||best.score>=.5||(best.score>=.42&&best.margin>=.15&&best.cov>=.34)
+      ||(best.sim>=.62&&best.simMargin>=.12);
+    /* uma palavra-chave solta não é a frase inteira */
+    if(norm(best.said).length===1&&norm(best.r.en).length>=5&&best.sim<.5)best.ok=false}
   return best}
 function deviation(sim){return Math.round((1-sim)*50)}
 function zoneOf(dev){return dev<20?["n","Normal"]:dev<=25?["a","Alerta"]:["x","Alarme"]}
@@ -422,29 +443,48 @@ function speakZone(container,onAnswer,opts={}){
     recTimer=setTimeout(()=>{
       recTimer=null;
       if(gen!==screenGen||!container.isConnected){mic.classList.remove("on");return}
-      const r=new SR();r.lang=acc();r.interimResults=true;r.maxAlternatives=8;r.continuous=false;
-      let segs=[],failed=false; /* cada trecho final com todas as alternativas */
+      /* continuous: pausa pensando no meio da frase não encerra a escuta;
+         quem encerra é o silêncio de 2,5 s depois da última palavra ouvida
+         (ou tocar no microfone). Se o iOS encerrar antes por conta própria,
+         o que foi ouvido ao vivo entra como candidato em vez de se perder.
+         Sem reiniciar o reconhecimento sozinho: reiniciar mexe na rota do
+         fone Bluetooth, que a v2 mantém fixa. */
+      const r=new SR();r.lang=acc();r.interimResults=true;r.maxAlternatives=8;r.continuous=true;
+      let segs=[],failed=false,interimText="",silTimer=null,hardTimer=null;
+      const armSilence=()=>{clearTimeout(silTimer);
+        silTimer=setTimeout(()=>{try{r.stop()}catch(e){}},2500)};
+      hardTimer=setTimeout(()=>{try{r.stop()}catch(e){}},30000);
       r.onstart=()=>{heard.textContent="Pode falar…"};
-      r.onaudiostart=()=>{if(!segs.length)heard.textContent="Pode falar…"};
+      r.onaudiostart=()=>{if(!segs.length&&!interimText)heard.textContent="Pode falar…"};
+      r.onspeechstart=()=>{clearTimeout(silTimer)};
       r.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const res=e.results[i];
-        if(res.isFinal)segs.push([...res].map(a=>({t:a.transcript,c:a.confidence||0})));
+        if(res.isFinal){const alts=[...res].map(a=>({t:a.transcript,c:a.confidence||0}));
+          /* o iOS às vezes entrega o mesmo trecho final duas vezes */
+          if(!segs.length||segs[segs.length-1][0].t.trim().toLowerCase()!==alts[0].t.trim().toLowerCase())segs.push(alts)}
         else interim+=res[0].transcript}
-        heard.textContent=disp((segs.map(x=>x[0].t).join(" ")+" "+interim).trim())||"Pode falar…"};
+        interimText=interim.trim();
+        heard.textContent=disp((segs.map(x=>x[0].t).join(" ")+" "+interim).trim())||"Pode falar…";
+        if(segs.length||interimText)armSilence()};
       r.onerror=e=>{failed=true;if(e.error!=="aborted")err.innerHTML=`<div class="warnbox">${errMsg(e.error)||"Não foi possível ouvir agora ("+esc(e.error)+"). Tente de novo ou digite."}</div>`;
         if(e.error==="not-allowed"||e.error==="service-not-allowed"){P.settings.typeMode=true;save();const msg=err.innerHTML;speakZone(container,onAnswer,opts);container.querySelector(".err").innerHTML=msg}};
-      r.onend=()=>{if(activeRec===r)activeRec=null;mic.classList.remove("on");mic.setAttribute("aria-label","Falar");
+      r.onend=()=>{clearTimeout(silTimer);clearTimeout(hardTimer);
+        if(activeRec===r)activeRec=null;mic.classList.remove("on");mic.setAttribute("aria-label","Falar");
         /* iOS: a captura pode continuar aberta após o end (WebKit 331689),
            prendendo a rota do fone Bluetooth; abort força liberar. */
         try{r.abort()}catch(e){}
         if(gen!==screenGen||!container.isConnected)return;
-        const text=segs.map(x=>x[0].t).join(" ").trim();
+        const finalText=segs.map(x=>x[0].t).join(" ").trim();
+        const text=(finalText||interimText).trim();
         if(text){
+          err.innerHTML="";
           /* candidatos: a transcrição principal, cada alternativa de cada
-             trecho trocada uma por vez, e todas as alternativas se for um
-             trecho só — a comparação escolhe a que combina com as opções */
+             trecho trocada uma por vez, e o ouvido-ao-vivo quando ele traz
+             o fim da frase que o trecho final cortou — a comparação escolhe
+             a que combina com as opções */
           const cands=[text];
           segs.forEach((alts,i)=>alts.slice(1).forEach(a=>{
             cands.push(segs.map((x,j)=>j===i?a.t:x[0].t).join(" ").trim())}));
+          if(interimText&&finalText)cands.push((finalText+" "+interimText).trim(),interimText);
           const confs=segs.map(x=>x[0].c).filter(c=>c>0);
           const meta={confidence:confs.length?Math.min(...confs):0};
           onAnswer([...new Set(cands)].slice(0,24),text,meta)}
@@ -573,17 +613,24 @@ function renderScenario(id){view="scn";detail={kind:"scn",id};stopAll();top0();s
       o.onclick=e=>{if(!e.target.closest("button"))speak(r.en)}; /* tocar na resposta também ouve */
       o.onkeydown=e=>{if((e.key==="Enter"||e.key===" ")&&!e.target.closest("button")){e.preventDefault();speak(r.en)}}});
     const res=turn.querySelector("#res");
-    const gen=screenGen;
-    const zone=speakZone(turn.querySelector("#sz"),(cands,text,meta)=>{
-      const m=matchReply(cands,n.replies);
-      if(!m||!m.ok){const unsure=meta&&meta.confidence>0&&meta.confidence<.5;
-        res.innerHTML=`<div class="warnbox">${unsure?"Não ouvi com certeza.":"Entendi:"} “${esc(disp(text))}”. ${m&&m.score>=.35?`Você quis dizer: <b>${esc(disp(m.r.en))}</b>? Toque no microfone e repita.`:`Isso ainda não responde a ${esc(s.partner)}. ${m?`A mais próxima é: <b>${esc(disp(m.r.en))}</b>.`:""} Tente de novo.`}</div>`;return}
-      if(m.r.wrong){res.innerHTML=`<div class="warnbox">Boa pronúncia, mas “${esc(disp(m.r.en))}” é de outro momento da conversa e não responde ao que ${esc(s.partner)} disse agora. Ouça de novo e escolha outra opção.</div>`;return}
+    const gen=screenGen;let fails=0;
+    function accept(m){
       zone.disable(true);turns++;sims.push(m.sim);const gain=m.sim>=.8?15:10;xp+=gain;addXP(gain);
       chat.appendChild(meBubble(m.said));
       const fb=document.createElement("div");fb.className="fb";fb.innerHTML=gaugeHTML(m.sim)+(m.sim<.9?`<div style="margin-top:6px">Modelo: ${wordsHTML(m.said,m.r.en)}</div>`:"");chat.appendChild(fb);
       turn.innerHTML="";toast(`+${gain} XP`);scrollEnd();
-      turnTimer=setTimeout(()=>{if(gen!==screenGen)return;if(m.r.next==="END")finish();else{node=m.r.next;show(node);scrollEnd()}},1300);
+      turnTimer=setTimeout(()=>{if(gen!==screenGen)return;if(m.r.next==="END")finish();else{node=m.r.next;show(node);scrollEnd()}},1300);}
+    const zone=speakZone(turn.querySelector("#sz"),(cands,text,meta)=>{
+      const m=matchReply(cands,n.replies);
+      if(!m||!m.ok){fails++;const unsure=meta&&meta.confidence>0&&meta.confidence<.5;
+        /* depois de 2 falhas, não trava a conversa no reconhecedor: dá para
+           seguir tocando, ouvindo a frase natural ao continuar */
+        const escape=fails>=2&&m&&!m.r.wrong;
+        res.innerHTML=`<div class="warnbox">${unsure?"Não ouvi com certeza.":"Entendi:"} “${esc(disp(text))}”. ${m&&m.score>=.35?`Você quis dizer: <b>${esc(disp(m.r.en))}</b>? Toque no microfone e repita.`:`Isso ainda não responde a ${esc(s.partner)}. ${m?`A mais próxima é: <b>${esc(disp(m.r.en))}</b>.`:""} Tente de novo.`}${escape?`<div style="margin-top:10px"><button class="btn ghost" id="useOpt">Continuar com esta resposta</button></div>`:""}</div>`;
+        if(escape)res.querySelector("#useOpt").onclick=()=>{speak(m.r.en);accept(m)};
+        return}
+      if(m.r.wrong){res.innerHTML=`<div class="warnbox">Boa pronúncia, mas “${esc(disp(m.r.en))}” é de outro momento da conversa e não responde ao que ${esc(s.partner)} disse agora. Ouça de novo e escolha outra opção.</div>`;return}
+      accept(m);
     });
     scrollEnd();}
   function finish(){const avg=sims.length?sims.reduce((a,b)=>a+b,0)/sims.length:0;addXP(30);xp+=30;
@@ -769,7 +816,7 @@ function renderSettings(){view="home";detail=null;closeSheet();
     <label>Como responder <select id="setMode"><option value="mic">Microfone do app</option><option value="dict">Ditado do teclado</option></select></label>
     <div class="note">Para falar, permita o microfone quando o navegador pedir (no iPhone, use o Safari; no computador, Chrome ou Edge). O medidor de “desvio” funciona como um alarme de vibração: até 20 mm/s a pronúncia está normal, acima de 25 mm/s é alarme e vale repetir.</div>
     <div class="note">O progresso de cada idioma fica guardado neste navegador. Para levar para outro aparelho, salve um arquivo aqui e carregue no outro.</div>
-    <div class="note">Versão 2026-12-18 · voz natural e microfone</div>
+    <div class="note">Versão 2026-12-18 · microfone 2</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="bkSave">Salvar progresso</button><button class="btn ghost" id="bkLoad">Carregar progresso</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
   </div>`;
   bindHead();syncNav();
