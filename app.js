@@ -62,12 +62,10 @@ const _LD={EN:{1:[...L1_EN_A,...L1_EN_B,...L1_EN_C,...L1_EN_D,...L1_EN_E],2:[...
 if(typeof EXPR_UNITS_EN!=="undefined")EXPR_UNITS_EN.forEach(u=>{if(!UNITS_EN.find(x=>x.id===u.id))UNITS_EN.push(u)});
 const LANGS={
  en:{code:"en",name:"Inglês",native:"English",brand:"IndusTalk English",inLang:"em inglês",
-   accents:[["en-US","Americano"],["en-GB","Britânico"]],
    hello:"Do “nice to meet you” ao chão de fábrica.",sample:"Hello! Nice to meet you.",
    vocabD:"Em ordem de nível: frases do dia a dia, os verbos mais usados (get, go, make, do, have, take, keep, put, give…), phrasal verbs, expressões e termos técnicos.",
    S:SCN_EN,U:UNITS_EN},
  es:{code:"es",name:"Espanhol",native:"Español",brand:"IndusTalk Español",inLang:"em espanhol",
-   accents:[["es-MX","México"],["es-ES","Espanha"]],
    hello:"Do “mucho gusto” ao chão de fábrica.",sample:"¡Hola! Mucho gusto.",
    vocabD:"Em ordem de nível: frases do dia a dia, os verbos mais usados (tener, hacer, ir, poner, dar, quedar, llevar, echar…), verbos com preposição, modismos e termos técnicos.",
    S:SCN_ES,U:UNITS_ES}
@@ -83,14 +81,15 @@ let LANG="en",L=LANGS.en,SCENARIOS=L.S,UNITS=L.U,PATH=L.PATH,UNIT_PATH=L.UPATH;
    ESTADO E ARMAZENAMENTO (XP e sequência juntos; progresso separado por idioma)
    ========================================================= */
 const KEY="sfe.progress.v1";
-const DEFAULT={xp:0,days:{},streak:0,lastDay:"",lang:"en",prog:{en:{scn:{},words:{}},es:{scn:{},words:{}}},settings:{rate:0.95}};
+const DEFAULT={xp:0,days:{},streak:0,lastDay:"",lang:"en",prog:{en:{scn:{},words:{}},es:{scn:{},words:{}}},settings:{}};
 function migrate(o){const p=JSON.parse(JSON.stringify(DEFAULT));if(!o||typeof o!=="object")return p;
   for(const k of ["xp","days","streak","lastDay","lang"])if(o[k]!==undefined)p[k]=o[k];
   p.settings={...p.settings,...(o.settings||{})};
   if(o.prog)for(const l in o.prog)p.prog[l]={scn:{},words:{},...o.prog[l]};
   if(o.scn||o.words){const e=p.prog.en;e.scn={...(o.scn||{}),...e.scn};e.words={...(o.words||{}),...e.words}}
-  if(p.settings.accent){if(!p.settings.accent_en&&/^en/.test(p.settings.accent))p.settings.accent_en=p.settings.accent;delete p.settings.accent}
-  if(!p.settings.accentReset20261217){delete p.settings.accent_en;delete p.settings.accent_es;p.settings.accentReset20261217=true}
+  /* voz gravada e reconhecimento sempre no mesmo idioma: en-US / es-MX.
+     Sotaque e velocidade salvos de versões antigas são descartados. */
+  delete p.settings.accent;delete p.settings.accent_en;delete p.settings.accent_es;delete p.settings.rate
   delete p.settings.level;if(!LANGS[p.lang])p.lang="en";return p}
 let P=load();
 function load(){try{const r=localStorage.getItem(KEY);if(r)return migrate(JSON.parse(r))}catch(e){}return migrate(null)}
@@ -117,7 +116,7 @@ function addXP(n){const t=dayKey();P.days[t]=(P.days[t]||0)+n;P.xp+=n;
 function curStreak(){return (P.lastDay===dayKey()||P.lastDay===yesterday())?P.streak:0}
 function refreshStats(){document.getElementById("stXp").textContent=P.xp;document.getElementById("stStreak").textContent=curStreak()}
 const GOAL=60;
-function acc(){return P.settings["accent_"+LANG]||L.accents[0][0]}
+function acc(){return LANG==="es"?"es-MX":"en-US"}
 function setLang(c){LANG=LANGS[c]?c:"en";L=LANGS[LANG];SCENARIOS=L.S;UNITS=L.U;PATH=L.PATH;UNIT_PATH=L.UPATH;P.lang=LANG;PR();
   document.getElementById("brandName").textContent=L.brand;
   document.getElementById("langBtn").innerHTML=flagGear(LANG,30,"hdr");
@@ -167,20 +166,67 @@ function normEs(s){
 function norm(s){return LANG==="es"?normEs(s):normEn(s)}
 function lev(a,b){const m=a.length,n=b.length;if(!m)return n;if(!n)return m;let prev=Array.from({length:n+1},(_,j)=>j);
   for(let i=1;i<=m;i++){const cur=[i];for(let j=1;j<=n;j++){cur[j]=Math.min(prev[j]+1,cur[j-1]+1,prev[j-1]+(a[i-1]===b[j-1]?0:1))}prev=cur}return prev[n]}
-function similarity(said,target){const a=norm(said),b=norm(target);if(!a.length)return 0;
-  let s=1-lev(a,b)/Math.max(a.length,b.length);
+/* Comparação tolerante a erro de reconhecimento: além da grafia, usa uma
+   chave fonética simples (o que soa parecido conta como parecido), porque o
+   reconhecedor troca sons, não letras. have/if continua longe; bearing/bering
+   e vibration/vibracion ficam perto. */
+function phonKey(w){
+  let x=String(w).toLowerCase();
+  if(LANG==="es"){
+    x=x.replace(/^h/,"").replace(/ll/g,"y").replace(/qu/g,"k").replace(/c([ei])/g,"s$1")
+       .replace(/z/g,"s").replace(/g([ei])/g,"j$1").replace(/v/g,"b").replace(/x/g,"ks");
+  }else{
+    x=x.replace(/^kn/,"n").replace(/^wr/,"r").replace(/^wh/,"w").replace(/ph/g,"f")
+       .replace(/ck/g,"k").replace(/qu/g,"kw").replace(/x/g,"ks").replace(/c([eiy])/g,"s$1")
+       .replace(/c/g,"k").replace(/th/g,"t").replace(/sh/g,"s").replace(/ch/g,"t")
+       .replace(/v/g,"f").replace(/z/g,"s").replace(/gh/g,"").replace(/e$/,"");
+  }
+  return x.replace(/(.)\1+/g,"$1");
+}
+const NUM_HOMO={tree:"3",to:"2",too:"2",for:"4",ate:"8",won:"1",sex:"6"};
+function tokenMatch(a,b){
+  if(a===b)return 1;
+  if(!a||!b)return 0;
+  if(NUM_HOMO[a]===b||NUM_HOMO[b]===a)return .9; /* three ouvido como tree, etc. */
+  if(/\d/.test(a)||/\d/.test(b))return 0;
+  const pa=phonKey(a),pb=phonKey(b);
+  if(pa===pb&&Math.min(a.length,b.length)>=3)return .92;
+  let best=1-lev([...a],[...b])/Math.max(a.length,b.length);
+  if(pa.length>=3&&pb.length>=3)best=Math.max(best,(1-lev([...pa],[...pb])/Math.max(pa.length,pb.length))*.95);
+  const mn=Math.min(a.length,b.length);
+  if(mn>=4&&(a.startsWith(b)||b.startsWith(a))&&Math.abs(a.length-b.length)<=3)best=Math.max(best,.88);
+  return best;
+}
+function similarity(said,target){const a=norm(said),b=norm(target);if(!a.length||!b.length)return 0;
+  /* alinhamento palavra a palavra com crédito parcial por som parecido */
+  let prev=Array.from({length:b.length+1},()=>0);
+  for(let i=1;i<=a.length;i++){const cur=[0];
+    for(let j=1;j<=b.length;j++){
+      cur[j]=Math.max(prev[j],cur[j-1],prev[j-1]+tokenMatch(a[i-1],b[j-1]))}
+    prev=cur}
+  let s=prev[b.length]/Math.max(a.length,b.length);
   if(b.length<=3){const ca=a.join(" "),cb=b.join(" ");s=Math.max(s,1-lev([...ca],[...cb])/Math.max(ca.length,cb.length))}
-  return Math.max(0,s)}
+  return Math.max(0,Math.min(1,s))}
 function phraseIn(u,p){if(!p.length)return false;
-  const eq=(a,b)=>a===b||(b.length>=3&&a.startsWith(b)&&a.length-b.length<=4);
+  const eq=(a,b)=>tokenMatch(a,b)>=.82;
   for(let i=0;i+p.length<=u.length;i++){let ok=true;for(let j=0;j<p.length;j++){if(!eq(u[i+j],p[j])){ok=false;break}}if(ok)return true}return false}
 function keyCoverage(said,keys){const u=norm(said);let hit=0;
   for(const k of keys){if(k.split("|").some(alt=>phraseIn(u,norm(alt))))hit++}
   return keys.length?hit/keys.length:0}
-function matchReply(cands,replies){let best=null;
-  for(const said of cands){for(const r of replies){const cov=keyCoverage(said,r.keys),sim=similarity(said,r.en),score=.6*cov+.4*sim;
-    if(!best||score>best.score)best={r,said,cov,sim,score}}}
-  if(best)best.ok=best.cov>=.6||best.score>=.5;return best}
+function matchReply(cands,replies){let best=null,second=null;
+  for(const said of cands){for(const r of replies){const sim=similarity(said,r.en);
+    /* resposta curta sem palavra-chave própria: a "chave" é a frase inteira,
+       então ela não pode punir duas vezes o mesmo erro de reconhecimento */
+    const cov=(r.keys.length===1&&norm(r.keys[0]).length>1)?Math.max(keyCoverage(said,r.keys),sim):keyCoverage(said,r.keys);
+    const score=.55*cov+.45*sim;
+    const m={r,said,cov,sim,score};
+    if(!best||score>best.score){if(best&&best.r!==r)second=best;best=m}
+    else if(r!==best.r&&(!second||score>second.score))second=m}}
+  if(best){best.margin=best.score-(second?second.score:0);
+    /* aceita pelo critério de sempre, ou quando uma opção ganha das outras
+       com folga clara mesmo com o reconhecimento trocando palavras */
+    best.ok=best.cov>=.6||best.score>=.5||(best.score>=.42&&best.margin>=.15&&best.cov>=.34)}
+  return best}
 function deviation(sim){return Math.round((1-sim)*50)}
 function zoneOf(dev){return dev<20?["n","Normal"]:dev<=25?["a","Alerta"]:["x","Alarme"]}
 function gaugeHTML(sim,label){const dev=deviation(sim),[z,zl]=zoneOf(dev),pos=Math.min(100,dev*2);
@@ -216,7 +262,7 @@ function waCtx(){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)
   if(_waCtx.state==="suspended")_waCtx.resume().catch(()=>{});
   return _waCtx}
 if(_IOS)document.addEventListener("pointerdown",()=>{try{waCtx()}catch(e){}},{capture:true});
-function playNatSegmentWA(file,start,end,rate){
+function playNatSegmentWA(file,start,end){
   return new Promise(res=>{
     const ctx=waCtx();if(!ctx){res();return}
     if(_natStop)_natStop();
@@ -231,29 +277,29 @@ function playNatSegmentWA(file,start,end,rate){
       const from=Math.min(start,Math.max(0,buf.duration-0.05));
       const dur=Math.max(0.05,Math.min(end,buf.duration)-from);
       const src=ctx.createBufferSource();src.buffer=buf;
-      src.playbackRate.value=rate||1;src.connect(ctx.destination);
+      src.playbackRate.value=1; /* sempre natural: mudar a velocidade no WebAudio baixa o tom e a voz fica robótica */src.connect(ctx.destination);
       _waSrc=src;src.onended=finish;
-      safety=setTimeout(finish,dur*1000/(rate||1)+4000);
+      safety=setTimeout(finish,dur*1000+4000);
       try{src.start(0,from,dur)}catch(e){finish()}};
     if(_waFile===file&&_waBuf)play(_waBuf);
     else fetch(file).then(r=>{if(!r.ok)throw new Error(r.status);return r.arrayBuffer()})
       .then(ab=>ctx.decodeAudioData(ab))
       .then(buf=>{_waFile=file;_waBuf=buf;play(buf)})
       .catch(()=>{if(done)return;done=true;if(_natStop===finish)_natStop=null;
-        playNatSegmentHTML(file,start,end,rate).then(res)});
+        playNatSegmentHTML(file,start,end).then(res)});
   });
 }
-function playNatSegment(file,start,end,rate){
-  if(_IOS)return playNatSegmentWA(file,start,end,rate);
-  return playNatSegmentHTML(file,start,end,rate);
+function playNatSegment(file,start,end){
+  if(_IOS)return playNatSegmentWA(file,start,end);
+  return playNatSegmentHTML(file,start,end);
 }
-function playNatSegmentHTML(file,start,end,rate){
+function playNatSegmentHTML(file,start,end){
   return new Promise(res=>{
     try{
       if(!_natAudio){_natAudio=new Audio();_natAudio.preload="auto"}
       if(_natStop)_natStop();
       clearTimeout(_natTimer);_natAudio.pause();
-      _natAudio.playbackRate=rate||1;
+      _natAudio.playbackRate=1;
       let done=false,safety=null,loadT=null;
       const finish=failed=>{if(done)return;done=true;clearInterval(_natTimer);clearTimeout(safety);clearTimeout(loadT);_natTimer=null;
         if(_natStop===finish)_natStop=null;_natAudio.onerror=null;
@@ -268,19 +314,19 @@ function playNatSegmentHTML(file,start,end,rate){
             const p2=_natAudio.play();if(p2&&p2.catch)p2.catch(()=>finish())},600)});
         clearInterval(_natTimer);
         _natTimer=setInterval(()=>{if(_natAudio.currentTime>=end||_natAudio.ended)finish()},40);
-        safety=setTimeout(finish,Math.max(1500,(end-start)*1000/_natAudio.playbackRate+4000))};
+        safety=setTimeout(finish,Math.max(1500,(end-start)*1000+4000))};
       if(_natFile!==file){_natFile=file;_natAudio.src=file;_natAudio.onloadedmetadata=go;loadT=setTimeout(()=>finish(true),8000);_natAudio.load()}
       else if(_natAudio.readyState>=1)go();
       else{_natAudio.onloadedmetadata=go;loadT=setTimeout(()=>finish(true),8000);_natAudio.load()}
     }catch(e){res()}
   });
 }
-function speakNatural(text,slow){
+function speakNatural(text){
   const V=LANG==="es"?(typeof VOZES_ES!=="undefined"?VOZES_ES:null):(typeof VOZES_EN!=="undefined"?VOZES_EN:null);
   if(!V)return null;
   const seg=V.map[String(text).replace(/’/g,"'")]||V.map[text];
   if(!seg)return null;
-  return playNatSegment(V.files[seg[0]],seg[1],seg[2],slow?0.75:1);
+  return playNatSegment(V.files[seg[0]],seg[1],seg[2]);
 }
 /* ---- leitura natural: mapas vozes-leitura-en.js / vozes-leitura-es.js ----
    VOZES_LEITURA_XX = {dir:"audio-leitura[-es]/",dlg:{id:{s:[[ini,fim]×30],
@@ -289,22 +335,22 @@ function readMap(lang){return lang==="es"?(typeof VOZES_LEITURA_ES!=="undefined"
 function readEntry(dlgId,lang){const M=readMap(lang||LANG);return M&&M.dlg?M.dlg[dlgId]:null}
 function readFile(dlgId,lang){const M=readMap(lang||LANG);return M?M.dir+"r-"+dlgId+"-"+(lang||LANG)+".mp3":null}
 /* trecho da fala si, da palavra ti0 até ti1 (inclusive); sem ti = fala inteira */
-function playReadRange(dlgId,si,ti0,ti1,rate,lang){
+function playReadRange(dlgId,si,ti0,ti1,lang){
   const e=readEntry(dlgId,lang);if(!e||!e.s[si])return null;
   let start=e.s[si][0],end=e.s[si][1];
   if(ti0!=null&&e.w&&e.w[si]&&e.w[si][ti0]&&e.w[si][ti1]){
     start=Math.max(e.s[si][0],e.w[si][ti0][0]-0.04);end=Math.min(e.s[si][1],e.w[si][ti1][1])}
-  return playNatSegment(readFile(dlgId,lang),start,end,rate);
+  return playNatSegment(readFile(dlgId,lang),start,end);
 }
-function speakReadLine(t,si){const p=playReadRange(t.id,si,null,null,P.settings.rate);
+function speakReadLine(t,si){const p=playReadRange(t.id,si,null,null);
   return p||speak(t.s[si][0])}
 function speakReadWord(si,ti){if(!RD)return Promise.resolve();
-  const p=playReadRange(RD.t.id,si,ti,ti,0.75);
-  return p||speak(wordEls(si)[ti].textContent,true)}
+  const p=playReadRange(RD.t.id,si,ti,ti);
+  return p||speak(wordEls(si)[ti].textContent)}
 async function speakReadSel(bySent){
   const sis=Object.keys(bySent).map(Number).sort((a,b)=>a-b);let played=false,missing=false;
   for(const si of sis){const a=Math.min(...bySent[si]),b=Math.max(...bySent[si]);
-    const p=playReadRange(RD.t.id,si,a,b,P.settings.rate);
+    const p=playReadRange(RD.t.id,si,a,b);
     if(p){played=true;await p}else missing=true}
   if(!played)await speak(sis.map(si=>RD.t.s[si][0]).join(" "));
   else if(missing)await noAudio();
@@ -331,19 +377,21 @@ function findSaved(item){
 }
 function speakSaved(item){
   const f=findSaved(item);
-  if(f){const p=playReadRange(f.id,f.si,f.ti0,f.ti1,0.75,f.lang);if(p)return p}
-  return speak(item.t,true); /* não localizado: mapa de conversas ou silêncio + aviso */
+  if(f){const p=playReadRange(f.id,f.si,f.ti0,f.ti1,f.lang);if(p)return p}
+  return speak(item.t); /* não localizado: mapa de conversas ou silêncio + aviso */
 }
-/* amostra dos ajustes: arquivo natural próprio (a velocidade vale; o sotaque
-   não muda a voz natural gravada) */
+/* amostra dos ajustes: arquivo natural próprio, na velocidade da gravação */
 function speakSample(){
   const file=LANG==="es"?"audio-es/amostra-es.mp3":"audio/amostra-en.mp3";
-  return playNatSegment(file,0,99,P.settings.rate);
+  return playNatSegment(file,0,99);
 }
-function speak(text,slow){const nat=speakNatural(text,slow);if(nat)return nat;
+function speak(text){const nat=speakNatural(text);if(nat)return nat;
   return noAudio()}
+/* "Ouvir de novo": repete a frase natural com uma pausa no meio, em vez de
+   desacelerar a gravação e distorcer a voz. */
+async function speakRepeat(text){await speak(text);await new Promise(r=>setTimeout(r,450));await speak(text)}
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let activeRec=null;
+let activeRec=null,_recPendingClear=null;
 let screenGen=0,turnTimer=null,_vocabGen=0;
 function errMsg(code){return ({"not-allowed":"O navegador bloqueou o microfone. Toque no cadeado ao lado do endereço, em Microfone escolha Permitir, recarregue a página e volte para “Microfone do app” nos ajustes. Enquanto isso, passei para o modo ditado.","service-not-allowed":`O navegador não liberou o reconhecimento de voz. Passei para o modo ditado: toque na caixa abaixo, depois no microfone do teclado, e fale ${L.inLang}.`,"no-speech":"Não ouvi nada. Toque no microfone e fale de novo.","audio-capture":"Nenhum microfone encontrado. Conecte um microfone ou digite a resposta.","network":"O reconhecimento de voz precisa de internet. Verifique a conexão ou digite a resposta."})[code]}
 
@@ -361,29 +409,52 @@ function speakZone(container,onAnswer,opts={}){
   const tg=container.querySelector(".tg"); if(tg)tg.onclick=()=>{P.settings.typeMode=!tm;save();speakZone(container,onAnswer,opts);if(!tm){const i=container.querySelector(".typebox input");if(i)i.focus()}};
   const submitTyped=()=>{const v=inp.value.trim();if(!v)return;inp.value="";onAnswer([v],v)};
   tb.querySelector("button").onclick=submitTyped; inp.onkeydown=e=>{if(e.key==="Enter")submitTyped()};
+  let recTimer=null;_recPendingClear=()=>{if(recTimer){clearTimeout(recTimer);recTimer=null}};
   if(mic)mic.onclick=()=>{
+    if(recTimer){clearTimeout(recTimer);recTimer=null;mic.classList.remove("on");heard.textContent=`Toque no microfone e fale ${L.inLang}`;return}
     if(activeRec){try{activeRec.stop()}catch(e){}return}
     err.innerHTML="";try{if(_natStop)_natStop()}catch(e){}
-    const r=new SR();r.lang=acc();r.interimResults=true;r.maxAlternatives=3;r.continuous=false;
-    let finals=[],alts=[],failed=false;
-    r.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const res=e.results[i];
-      if(res.isFinal){finals.push(res[0].transcript);alts=[...res].map(a=>a.transcript)}else interim+=res[0].transcript}
-      heard.textContent=disp((finals.join(" ")+" "+interim).trim())||"Ouvindo…"};
-    r.onerror=e=>{failed=true;if(e.error!=="aborted")err.innerHTML=`<div class="warnbox">${errMsg(e.error)||"Não foi possível ouvir agora ("+esc(e.error)+"). Tente de novo ou digite."}</div>`;
-      if(e.error==="not-allowed"||e.error==="service-not-allowed"){P.settings.typeMode=true;save();const msg=err.innerHTML;speakZone(container,onAnswer,opts);container.querySelector(".err").innerHTML=msg}};
-    r.onend=()=>{activeRec=null;mic.classList.remove("on");mic.setAttribute("aria-label","Falar");
-      /* iOS: a captura pode continuar aberta após o end (WebKit 331689),
-         prendendo a rota do fone Bluetooth; abort força liberar. */
-      try{r.abort()}catch(e){}
-      if(gen!==screenGen||!container.isConnected)return;
-      const text=finals.join(" ").trim();
-      if(text){const cands=[text];if(finals.length===1)alts.slice(1).forEach(a=>cands.push(a));onAnswer(cands,text)}
-      else if(!failed){heard.textContent="Não ouvi nada. Toque e fale de novo."}};
-    try{r.start();activeRec=r;mic.classList.add("on");mic.setAttribute("aria-label","Parar");heard.textContent="Ouvindo…"}catch(e){err.innerHTML=`<div class="warnbox">Não foi possível iniciar o microfone. Digite a resposta.</div>`;tb.classList.add("on")}
+    /* Para a reprodução e espera a rota do fone Bluetooth assentar antes de
+       abrir o microfone; sem isso a troca de rota come a primeira palavra.
+       O "Pode falar" só aparece quando o reconhecimento abre de verdade. */
+    mic.classList.add("on");mic.setAttribute("aria-label","Parar");
+    heard.textContent="Preparando o microfone…";
+    recTimer=setTimeout(()=>{
+      recTimer=null;
+      if(gen!==screenGen||!container.isConnected){mic.classList.remove("on");return}
+      const r=new SR();r.lang=acc();r.interimResults=true;r.maxAlternatives=8;r.continuous=false;
+      let segs=[],failed=false; /* cada trecho final com todas as alternativas */
+      r.onstart=()=>{heard.textContent="Pode falar…"};
+      r.onaudiostart=()=>{if(!segs.length)heard.textContent="Pode falar…"};
+      r.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const res=e.results[i];
+        if(res.isFinal)segs.push([...res].map(a=>({t:a.transcript,c:a.confidence||0})));
+        else interim+=res[0].transcript}
+        heard.textContent=disp((segs.map(x=>x[0].t).join(" ")+" "+interim).trim())||"Pode falar…"};
+      r.onerror=e=>{failed=true;if(e.error!=="aborted")err.innerHTML=`<div class="warnbox">${errMsg(e.error)||"Não foi possível ouvir agora ("+esc(e.error)+"). Tente de novo ou digite."}</div>`;
+        if(e.error==="not-allowed"||e.error==="service-not-allowed"){P.settings.typeMode=true;save();const msg=err.innerHTML;speakZone(container,onAnswer,opts);container.querySelector(".err").innerHTML=msg}};
+      r.onend=()=>{if(activeRec===r)activeRec=null;mic.classList.remove("on");mic.setAttribute("aria-label","Falar");
+        /* iOS: a captura pode continuar aberta após o end (WebKit 331689),
+           prendendo a rota do fone Bluetooth; abort força liberar. */
+        try{r.abort()}catch(e){}
+        if(gen!==screenGen||!container.isConnected)return;
+        const text=segs.map(x=>x[0].t).join(" ").trim();
+        if(text){
+          /* candidatos: a transcrição principal, cada alternativa de cada
+             trecho trocada uma por vez, e todas as alternativas se for um
+             trecho só — a comparação escolhe a que combina com as opções */
+          const cands=[text];
+          segs.forEach((alts,i)=>alts.slice(1).forEach(a=>{
+            cands.push(segs.map((x,j)=>j===i?a.t:x[0].t).join(" ").trim())}));
+          const confs=segs.map(x=>x[0].c).filter(c=>c>0);
+          const meta={confidence:confs.length?Math.min(...confs):0};
+          onAnswer([...new Set(cands)].slice(0,24),text,meta)}
+        else if(!failed){heard.textContent="Não ouvi nada. Toque e fale de novo."}};
+      try{r.start();activeRec=r}catch(e){mic.classList.remove("on");err.innerHTML=`<div class="warnbox">Não foi possível iniciar o microfone. Digite a resposta.</div>`;tb.classList.add("on")}
+    },450);
   };
   return {setHeard:t=>{const h=container.querySelector(".heard");if(h)h.textContent=t},disable:v=>{const m=container.querySelector(".mic");if(m)m.disabled=v||!SR;const b=container.querySelector(".typebox button");if(b)b.disabled=!!v}};
 }
-function stopAll(){screenGen++;_vocabGen++;clearTimeout(turnTimer);turnTimer=null;try{if(typeof _natStop!=="undefined"&&_natStop)_natStop();else if(typeof _natAudio!=="undefined"&&_natAudio){clearInterval(_natTimer);_natAudio.pause()}}catch(e){}if(activeRec){try{activeRec.abort()}catch(e){}activeRec=null}}
+function stopAll(){screenGen++;_vocabGen++;clearTimeout(turnTimer);turnTimer=null;try{if(typeof _natStop!=="undefined"&&_natStop)_natStop();else if(typeof _natAudio!=="undefined"&&_natAudio){clearInterval(_natTimer);_natAudio.pause()}}catch(e){}if(_recPendingClear)_recPendingClear();if(activeRec){try{activeRec.abort()}catch(e){}activeRec=null}}
 function micSVG(){return `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>`}
 function spkSVG(){return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>`}
 
@@ -480,8 +551,8 @@ function renderHome(keep){view="home";if(keep!==true)top0();
 /* ---------- Conversas roteirizadas ---------- */
 function themBubble(en,pt){const d=document.createElement("div");d.className="msg them";
   d.innerHTML=`<div lang="${LANG}">${esc(disp(en))}</div><div class="pt">${esc(pt||"")}</div><div class="acts">
-   <button class="chip" data-a="play">${spkSVG()} Ouvir</button><button class="chip" data-a="slow">Devagar</button>${pt?`<button class="chip" data-a="pt">Tradução</button>`:""}</div>`;
-  d.querySelector('[data-a="play"]').onclick=()=>speak(en);d.querySelector('[data-a="slow"]').onclick=()=>speak(en,true);
+   <button class="chip" data-a="play">${spkSVG()} Ouvir</button><button class="chip" data-a="again">Ouvir de novo</button>${pt?`<button class="chip" data-a="pt">Tradução</button>`:""}</div>`;
+  d.querySelector('[data-a="play"]').onclick=()=>speak(en);d.querySelector('[data-a="again"]').onclick=()=>speakRepeat(en);
   const t=d.querySelector('[data-a="pt"]');if(t)t.onclick=()=>d.classList.toggle("showpt");return d}
 function meBubble(text){const d=document.createElement("div");d.className="msg me";d.lang=LANG;d.textContent=disp(text);return d}
 
@@ -498,14 +569,15 @@ function renderScenario(id){view="scn";detail={kind:"scn",id};stopAll();top0();s
       <div id="sz"></div><div id="res"></div></div>`;
     turn.querySelectorAll(".opt").forEach(o=>{const r=n.replies[+o.dataset.i];
       const tb=o.querySelector('[data-a="pt"]');tb.onclick=()=>{const on=o.classList.toggle("showpt");tb.setAttribute("aria-pressed",on)};
-      o.querySelector('[data-a="hear"]').onclick=()=>speak(r.en,true);
-      o.onclick=e=>{if(!e.target.closest("button"))speak(r.en,true)}; /* tocar na resposta também ouve */
-      o.onkeydown=e=>{if((e.key==="Enter"||e.key===" ")&&!e.target.closest("button")){e.preventDefault();speak(r.en,true)}}});
+      o.querySelector('[data-a="hear"]').onclick=()=>speak(r.en);
+      o.onclick=e=>{if(!e.target.closest("button"))speak(r.en)}; /* tocar na resposta também ouve */
+      o.onkeydown=e=>{if((e.key==="Enter"||e.key===" ")&&!e.target.closest("button")){e.preventDefault();speak(r.en)}}});
     const res=turn.querySelector("#res");
     const gen=screenGen;
-    const zone=speakZone(turn.querySelector("#sz"),(cands,text)=>{
+    const zone=speakZone(turn.querySelector("#sz"),(cands,text,meta)=>{
       const m=matchReply(cands,n.replies);
-      if(!m||!m.ok){res.innerHTML=`<div class="warnbox">Entendi: “${esc(disp(text))}”. Isso ainda não responde a ${esc(s.partner)}. ${m?`A mais próxima é: <b>${esc(disp(m.r.en))}</b>`:""} Tente de novo.</div>`;return}
+      if(!m||!m.ok){const unsure=meta&&meta.confidence>0&&meta.confidence<.5;
+        res.innerHTML=`<div class="warnbox">${unsure?"Não ouvi com certeza.":"Entendi:"} “${esc(disp(text))}”. ${m&&m.score>=.35?`Você quis dizer: <b>${esc(disp(m.r.en))}</b>? Toque no microfone e repita.`:`Isso ainda não responde a ${esc(s.partner)}. ${m?`A mais próxima é: <b>${esc(disp(m.r.en))}</b>.`:""} Tente de novo.`}</div>`;return}
       if(m.r.wrong){res.innerHTML=`<div class="warnbox">Boa pronúncia, mas “${esc(disp(m.r.en))}” é de outro momento da conversa e não responde ao que ${esc(s.partner)} disse agora. Ouça de novo e escolha outra opção.</div>`;return}
       zone.disable(true);turns++;sims.push(m.sim);const gain=m.sim>=.8?15:10;xp+=gain;addXP(gain);
       chat.appendChild(meBubble(m.said));
@@ -553,21 +625,21 @@ function renderLesson(uid){view="lesson";detail={kind:"unit",id:uid};stopAll();t
       :`<div class="kind">Fale ${L.inLang}</div><div class="big">${esc(t[1])}</div><div class="ptl">Exemplo: ${esc(t[3])}</div>`;
     app.innerHTML=`<div class="lprog"><button class="back">Sair</button><div class="track"><i style="width:${pos/items.length*100}%"></i></div><span class="note">${pos+1}/${items.length}</span></div>
      <div class="card">${head}
-      <div class="listen">${it.kind==="recall"?`<button class="chip" id="hint">Dica: ouvir</button>`:`<button class="chip" id="pl">${spkSVG()} Ouvir</button><button class="chip" id="sl">Devagar</button>`}</div>
+      <div class="listen">${it.kind==="recall"?`<button class="chip" id="hint">Dica: ouvir</button>`:`<button class="chip" id="pl">${spkSVG()} Ouvir</button><button class="chip" id="sl">Ouvir de novo</button>`}</div>
       <div id="sz"></div><div id="res"></div></div>`;
     app.querySelector(".back").onclick=()=>{stopAll();renderUnit(uid)};
-    if(it.kind!=="recall"){document.getElementById("pl").onclick=()=>speak(target);document.getElementById("sl").onclick=()=>speak(target,true);speak(target)}
-    else document.getElementById("hint").onclick=()=>speak(t[0],true);
+    if(it.kind!=="recall"){document.getElementById("pl").onclick=()=>speak(target);document.getElementById("sl").onclick=()=>speakRepeat(target);speak(target)}
+    else document.getElementById("hint").onclick=()=>speak(t[0]);
     const res=document.getElementById("res");let tries=0;
-    const zone=speakZone(document.getElementById("sz"),(cands)=>{tries++;
+    const zone=speakZone(document.getElementById("sz"),(cands,text,meta)=>{tries++;
       let best=0,said=cands[0];for(const c of cands){const s=similarity(c,target);if(s>best){best=s;said=c}}
       const pass=best>=.5;
       res.innerHTML=gaugeHTML(best)+`<div style="margin:8px 0 4px" class="note">Você disse: “${esc(disp(said))}”</div>`+wordsHTML(said,target)+
         `<div style="display:flex;gap:10px;justify-content:center;margin-top:14px">${pass?`<button class="btn" id="nx">Continuar</button>`:`<button class="btn ghost" id="sk">Pular</button>`}</div>
-        ${pass?"":`<div class="note" style="margin-top:8px">Ouça de novo e repita. ${tries>=2?"Se preferir, pule e volte depois.":""}</div>`}`;
+        ${pass?"":`<div class="note" style="margin-top:8px">${meta&&meta.confidence>0&&meta.confidence<.5?"Não ouvi com certeza — ":""}Ouça de novo e repita. ${tries>=2?"Se preferir, pule e volte depois.":""}</div>`}`;
       if(pass){zone.disable(true);const key=u.id+":"+it.i;W[key]=(W[key]||0)+1;okc++;sims.push(best);const g=best>=.85?10:6;xp+=g;addXP(g);toast(`+${g} XP`);
         document.getElementById("nx").onclick=()=>{pos++;step()};speak(target)}
-      else{document.getElementById("sk").onclick=()=>{sims.push(best);pos++;step()};if(it.kind==="recall")speak(t[0],true)}
+      else{document.getElementById("sk").onclick=()=>{sims.push(best);pos++;step()};if(it.kind==="recall")speak(t[0])}
     });}
   function end(){top0();addXP(10);xp+=10;const nxU=unitMastered(u)===u.terms.length?UNIT_PATH.slice(UNIT_PATH.indexOf(u)+1).find(x=>unitMastered(x)<x.terms.length):null;
     const avg=sims.length?sims.reduce((a,b)=>a+b,0)/sims.length:0,dev=deviation(avg),[z,zl]=zoneOf(dev);
@@ -693,11 +765,11 @@ function renderSettings(){view="home";detail=null;closeSheet();
   app.innerHTML=`${homeHead()}
   <h2 class="sec">Ajustes</h2>
   <div class="settings" style="margin-top:6px">
-    <label>Velocidade da voz <select id="setRate"><option value="0.8">Devagar</option><option value="0.95">Normal</option><option value="1.1">Rápida</option></select></label>
+    <div class="note">A voz é sempre natural, na velocidade original da gravação, em inglês e em espanhol.</div><div><button class="btn ghost" id="setSample">Ouvir a voz</button></div>
     <label>Como responder <select id="setMode"><option value="mic">Microfone do app</option><option value="dict">Ditado do teclado</option></select></label>
     <div class="note">Para falar, permita o microfone quando o navegador pedir (no iPhone, use o Safari; no computador, Chrome ou Edge). O medidor de “desvio” funciona como um alarme de vibração: até 20 mm/s a pronúncia está normal, acima de 25 mm/s é alarme e vale repetir.</div>
     <div class="note">O progresso de cada idioma fica guardado neste navegador. Para levar para outro aparelho, salve um arquivo aqui e carregue no outro.</div>
-    <div class="note">Versão 2026-12-17 · temas novos</div>
+    <div class="note">Versão 2026-12-18 · voz natural e microfone</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="bkSave">Salvar progresso</button><button class="btn ghost" id="bkLoad">Carregar progresso</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
   </div>`;
   bindHead();syncNav();
@@ -705,9 +777,7 @@ function renderSettings(){view="home";detail=null;closeSheet();
   const bf=document.getElementById("bkFile");document.getElementById("bkLoad").onclick=()=>bf.click();
   bf.onchange=()=>{const f=bf.files[0];if(!f)return;f.text().then(t=>{const o=JSON.parse(t);if(typeof o!=="object"||typeof o.xp!=="number")throw 0;
     P=migrate({...o,lang:LANG});save();refreshStats();renderHome();toast("Progresso carregado")}).catch(()=>toast("Arquivo inválido"))};
-  const r=document.getElementById("setRate");
-  r.value=String(P.settings.rate);
-  r.onchange=()=>{P.settings.rate=parseFloat(r.value);save();speakSample()};
+  document.getElementById("setSample").onclick=()=>speakSample();
   const md=document.getElementById("setMode");md.value=P.settings.typeMode?"dict":"mic";md.onchange=()=>{P.settings.typeMode=md.value==="dict";save()};
 }
 
