@@ -10636,20 +10636,27 @@ const GRAM_LICOES=[
 
 
 function gesc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]))}
-function gramLidas(){try{const o=JSON.parse(localStorage.getItem(GRAM_KEY)||"{}");const l=o&&o.lidas;return (l&&typeof l==="object"&&!Array.isArray(l))?l:{}}catch(e){return {}}}
-function gramMarcar(id,on){const lidas=gramLidas();if(on)lidas[id]=true;else delete lidas[id];
-  try{localStorage.setItem(GRAM_KEY,JSON.stringify({lidas}))}catch(e){}return lidas}
-function gramCount(){const l=gramLidas();return GRAM_LICOES.filter(x=>l[x.id]).length}
-function gramNum(id){const l=GRAM_LICOES.find(x=>x.id===id);return l?l.n:"?"}
+function gramData(){const es=typeof LANG!=="undefined"&&LANG==="es"&&typeof GRAM_ES_LICOES!=="undefined";
+  return es?{key:GRAM_ES_KEY,mapa:GRAM_ES_MAPA,niveis:GRAM_ES_NIVEIS,licoes:GRAM_ES_LICOES,
+    titulo:"Gramática · Español",langAttr:"es",
+    intro:(a,b)=>`Leitura calma, uma etapa por vez: como montar, quando usar e por que a estrutura existe, com exemplos do dia a dia e da manutenção. São ${a} lições e ${b} revisões, do A1 ao C1, na ordem de estudo. Esta aba é a gramática do <b>espanhol</b>; no modo inglês, a aba mostra a gramática do inglês.`}
+  :{key:GRAM_KEY,mapa:GRAM_MAPA,niveis:GRAM_NIVEIS,licoes:GRAM_LICOES,
+    titulo:"Gramática · Inglês",langAttr:"en",
+    intro:(a,b)=>`Leitura calma, uma etapa por vez: como montar, quando usar e por que a estrutura existe, com exemplos do dia a dia e da manutenção. São ${a} lições e ${b} revisões, do A1 ao C1, na ordem de estudo. Esta aba é a gramática do <b>inglês</b>; no modo espanhol, a aba mostra a gramática do espanhol.`}}
+function gramLidas(D){D=D||gramData();try{const o=JSON.parse(localStorage.getItem(D.key)||"{}");const l=o&&o.lidas;return (l&&typeof l==="object"&&!Array.isArray(l))?l:{}}catch(e){return {}}}
+function gramMarcar(id,on,D){D=D||gramData();const lidas=gramLidas(D);if(on)lidas[id]=true;else delete lidas[id];
+  try{localStorage.setItem(D.key,JSON.stringify({lidas}))}catch(e){}return lidas}
+function gramCount(D){D=D||gramData();const l=gramLidas(D);return D.licoes.filter(x=>l[x.id]).length}
+function gramNum(id,D){D=D||gramData();const l=D.licoes.find(x=>x.id===id);return l?l.n:"?"}
 
 function renderGramList(){view="home";closeSheet();
-  const lidas=gramLidas(),done=gramCount(),pct=Math.round(done/GRAM_LICOES.length*100);
-  const mapa=GRAM_MAPA.map(m=>`
-    <button class="row" data-g="${m.licao}"><span class="tx"><span class="tt" lang="en">${gesc(m.tempo)}</span>
-     <span class="dd" style="display:block">${gesc(m.uso)} · <span lang="en">${gesc(m.ex)}</span> <span>(${gesc(m.pt)})</span></span></span>
-     <span class="tag">Lição ${gramNum(m.licao)}</span></button>`).join("");
+  const D=gramData(),lidas=gramLidas(D),done=gramCount(D),pct=Math.round(done/D.licoes.length*100);
+  const mapa=D.mapa.map(m=>`
+    <button class="row" data-g="${m.licao}"><span class="tx"><span class="tt" lang="${D.langAttr}">${gesc(m.tempo)}</span>
+     <span class="dd" style="display:block">${gesc(m.uso)} · <span lang="${D.langAttr}">${gesc(m.ex)}</span> <span>(${gesc(m.pt)})</span></span></span>
+     <span class="tag">Lição ${gramNum(m.licao,D)}</span></button>`).join("");
   let lvHTML="";
-  for(const nv of GRAM_NIVEIS){const ls=GRAM_LICOES.filter(l=>l.nivel===nv.nivel);if(!ls.length)continue;
+  for(const nv of D.niveis){const ls=D.licoes.filter(l=>l.nivel===nv.nivel);if(!ls.length)continue;
     lvHTML+=`<h3 class="lvh"><span>${nv.nivel} · ${gesc(nv.nome)}</span><span class="lvc">${ls.filter(l=>lidas[l.id]).length} de ${ls.length} lidas</span></h3>
      <p class="sec-d">Ao terminar este nível, você consegue: ${nv.objetivos.map(gesc).join(" · ").toLowerCase()}.</p>
      <div class="list">${ls.map(l=>`
@@ -10657,9 +10664,9 @@ function renderGramList(){view="home";closeSheet();
        <span class="tx"><span class="tt">${gesc(l.titulo)}</span><span class="dd" style="display:block">${gesc(l.subtitulo)}</span></span>
        <span class="tag ${lidas[l.id]?"ok":""}">${lidas[l.id]?(l.tipo==="revisao"?"Feita":"Lida"):(l.tipo==="revisao"?"Testar":"Ler")}</span></button>`).join("")}</div>`}
   app.innerHTML=`${homeHead()}
-  <h2 class="sec">Gramática · Inglês</h2>
-  <p class="sec-d">Leitura calma, uma etapa por vez: como montar, quando usar e por que a estrutura existe, com exemplos do dia a dia e da manutenção. São ${GRAM_LICOES.filter(l=>l.tipo!=="revisao").length} lições e ${GRAM_LICOES.filter(l=>l.tipo==="revisao").length} revisões, do A1 ao C1, na ordem de estudo. Esta aba é a gramática do <b>inglês</b>${typeof LANG!=="undefined"&&LANG==="es"?" — mesmo com o app em espanhol":""}; a do espanhol vem numa fase seguinte.</p>
-  <div class="goal"><div class="goal-row"><span>Progresso da gramática</span><span>${done} de ${GRAM_LICOES.length} lições e revisões lidas</span></div><div class="track"><i style="width:${pct}%"></i></div></div>
+  <h2 class="sec">${D.titulo}</h2>
+  <p class="sec-d">${D.intro(D.licoes.filter(l=>l.tipo!=="revisao").length,D.licoes.filter(l=>l.tipo==="revisao").length)}</p>
+  <div class="goal"><div class="goal-row"><span>Progresso da gramática</span><span>${done} de ${D.licoes.length} lições e revisões lidas</span></div><div class="track"><i style="width:${pct}%"></i></div></div>
   <h2 class="sec">Mapa dos tempos verbais</h2>
   <p class="sec-d">Os tempos principais e a ideia de cada um. Toque num tempo para abrir a lição dele.</p>
   <div class="list">${mapa}</div>
@@ -10668,10 +10675,10 @@ function renderGramList(){view="home";closeSheet();
   app.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>renderGramLesson(b.dataset.g));
 }
 
-function renderGramLesson(id){const i=GRAM_LICOES.findIndex(l=>l.id===id);if(i<0)return renderGramList();
-  const l=GRAM_LICOES[i],prev=GRAM_LICOES[i-1],next=GRAM_LICOES[i+1],rev=l.tipo==="revisao";
+function renderGramLesson(id){const D=gramData(),i=D.licoes.findIndex(l=>l.id===id);if(i<0)return renderGramList();
+  const l=D.licoes[i],prev=D.licoes[i-1],next=D.licoes[i+1],rev=l.tipo==="revisao";
   view="gram";if(typeof stopAll==="function")stopAll();top0();
-  const exPar=([en,pt])=>`<div class="gr-ex"><div lang="en">${gesc(en)}</div><div class="gr-pt">${gesc(pt)}</div></div>`;
+  const exPar=([en,pt])=>`<div class="gr-ex"><div lang="${D.langAttr}">${gesc(en)}</div><div class="gr-pt">${gesc(pt)}</div></div>`;
   const treinoHTML=`
    <h2 class="gr-h">${rev?"Teste do nível":"Mini-treino de leitura"}</h2>
    <p class="note">Pense na resposta e toque para conferir.</p>
@@ -10694,11 +10701,11 @@ function renderGramLesson(id){const i=GRAM_LICOES.findIndex(l=>l.id===id);if(i<0
    <p>${gesc(l.quando.intro)}</p>
    <div class="wl gr-sinais">${l.quando.sinais.map(s=>`<span>${gesc(s)}</span>`).join("")}</div>
    <h2 class="gr-h">Como montar</h2>
-   <div class="gr-formula" lang="en">${gesc(l.como.formula)}</div>
+   <div class="gr-formula" lang="${D.langAttr}">${gesc(l.como.formula)}</div>
    ${l.como.linhas.map(([forma,estrutura,en,pt])=>`
     <div class="gr-linha"><span class="tag">${gesc(forma)}</span>
-     <div class="gr-estrutura" lang="en">${gesc(estrutura)}</div>
-     <div lang="en"><b>${gesc(en)}</b></div><div class="gr-pt">${gesc(pt)}</div></div>`).join("")}
+     <div class="gr-estrutura" lang="${D.langAttr}">${gesc(estrutura)}</div>
+     <div lang="${D.langAttr}"><b>${gesc(en)}</b></div><div class="gr-pt">${gesc(pt)}</div></div>`).join("")}
    <ul class="gr-lista">${l.como.notas.map(n=>`<li>${gesc(n)}</li>`).join("")}</ul>
    <h2 class="gr-h">Exemplos</h2>
    ${l.exemplos.map(exPar).join("")}
@@ -10707,14 +10714,14 @@ function renderGramLesson(id){const i=GRAM_LICOES.findIndex(l=>l.id===id);if(i<0
    ${l.confunde.pares.map(exPar).join("")}
    <h2 class="gr-h">Erro comum de brasileiro</h2>
    ${l.erros.map(([errado,certo,porque])=>`
-    <div class="gr-erro"><div class="gr-errado" lang="en">${gesc(errado)}</div>
-     <div class="gr-certo" lang="en">${gesc(certo)}</div><div class="gr-pt">${gesc(porque)}</div></div>`).join("")}
+    <div class="gr-erro"><div class="gr-errado" lang="${D.langAttr}">${gesc(errado)}</div>
+     <div class="gr-certo" lang="${D.langAttr}">${gesc(certo)}</div><div class="gr-pt">${gesc(porque)}</div></div>`).join("")}
    <h2 class="gr-h">Resumo rápido</h2>
    <ul class="gr-lista">${l.resumo.map(r=>`<li>${gesc(r)}</li>`).join("")}</ul>
    ${treinoHTML}`;
   app.innerHTML=`
   <div class="sub"><button class="back" id="grBack">Voltar</button><div><h1>${rev?gesc(l.titulo):`Lição ${l.n} · ${gesc(l.titulo)}`}</h1>
-   <div class="who">Gramática · Inglês · Nível ${l.nivel}${rev?" · item "+l.n:""} · ${gesc(l.subtitulo)}</div></div></div>
+   <div class="who">${D.titulo} · Nível ${l.nivel}${rev?" · item "+l.n:""} · ${gesc(l.subtitulo)}</div></div></div>
   <div class="ctx"><b>Objetivo desta etapa:</b> ${gesc(l.objetivo)}</div>
   <article class="gr">${corpo}
   </article>
@@ -10733,11 +10740,11 @@ function renderGramLesson(id){const i=GRAM_LICOES.findIndex(l=>l.id===id);if(i<0
     const a=document.getElementById("grAns"+b.dataset.reveal),open=a.hidden;
     a.hidden=!open;b.setAttribute("aria-expanded",open);b.textContent=open?"Esconder resposta":"Mostrar resposta"});
   const doneBtn=document.getElementById("grDone");
-  const paint=()=>{const on=!!gramLidas()[l.id];
+  const paint=()=>{const on=!!gramLidas(D)[l.id];
     doneBtn.textContent=on?(rev?"Revisão feita · toque para desmarcar":"Lição lida · toque para desmarcar")
                           :(rev?"Marcar revisão como feita":"Marcar como lida");
     doneBtn.classList.toggle("ghost",on)};
   paint();
-  doneBtn.onclick=()=>{const on=!gramLidas()[l.id];gramMarcar(l.id,on);paint();
+  doneBtn.onclick=()=>{const on=!gramLidas(D)[l.id];gramMarcar(l.id,on,D);paint();
     if(typeof toast==="function")toast(on?(rev?`Revisão ${l.nivel} marcada como feita`:`Lição ${l.n} marcada como lida`):(rev?`Revisão ${l.nivel} desmarcada`:`Lição ${l.n} desmarcada`))};
 }

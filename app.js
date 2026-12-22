@@ -518,7 +518,7 @@ function nextText(){return L.RPATH.find(t=>!isRead(t))||null}
 function homeHead(){return `<section class="hello">
     <div class="lang-pill">${flagGear(LANG,22,"pill")} <span>Aprendendo ${L.name.toLowerCase()}</span> <button class="linkbtn" id="chLang">trocar</button></div>
     <h1>${L.hello}</h1>
-    <p>${homeTab==="read"?"Diálogos que sobem de nível, do dia a dia à análise de vibração. Toque numa palavra ou selecione um trecho para ver a tradução.":homeTab==="gram"?"A gramática do inglês explicada com calma: como montar, quando usar e por que cada estrutura existe.":"Siga a trilha: as conversas começam simples e sobem de nível. Você ouve, responde em voz alta e a conversa segue o que você disse."}</p>
+    <p>${homeTab==="read"?"Diálogos que sobem de nível, do dia a dia à análise de vibração. Toque numa palavra ou selecione um trecho para ver a tradução.":homeTab==="gram"?(LANG==="es"?"A gramática do espanhol explicada com calma: como montar, quando usar e por que cada estrutura existe.":"A gramática do inglês explicada com calma: como montar, quando usar e por que cada estrutura existe."):"Siga a trilha: as conversas começam simples e sobem de nível. Você ouve, responde em voz alta e a conversa segue o que você disse."}</p>
   </section>
   <div class="tabs" role="tablist" aria-label="Modo"><button role="tab" data-tab="talk" aria-selected="${homeTab==="talk"}">Conversar</button><button role="tab" data-tab="read" aria-selected="${homeTab==="read"}">Ler</button><button role="tab" data-tab="gram" aria-selected="${homeTab==="gram"}">Gramática</button></div>`}
 function bindHead(){const c=document.getElementById("chLang");if(c)c.onclick=()=>openCover();
