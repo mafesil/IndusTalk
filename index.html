@@ -306,7 +306,7 @@ body.cover-on{overflow:hidden}
   <p class="cover-sub">Qual idioma você quer praticar?</p>
   <div class="langs" id="coverLangs" role="group" aria-label="Escolha o idioma"></div>
   <p class="cover-me" id="coverMe"></p>
-  <p class="cover-credit">Desenvolvido por <b>Matheus Bruno</b> · versão 3.0</p>
+  <p class="cover-credit">Desenvolvido por <b>Matheus Bruno</b> · versão 3.1</p>
  </div>
 </section>
 <header class="top"><div class="top-in">
@@ -385,6 +385,7 @@ body.cover-on{overflow:hidden}
    <button class="btn" id="foneClose" type="button">Pronto</button>
   </div>
   <p id="foneMsg" role="status" aria-live="polite"></p>
+  <details><summary style="font-size:12px;color:var(--muted,#666)">Registro de diagnóstico do áudio</summary><pre id="foneLog" style="font-size:10.5px;white-space:pre-wrap;max-height:180px;overflow:auto;background:var(--surface2,#f6f6f6);padding:8px;border-radius:8px"></pre></details>
  </div>
 </div>
 <script>
@@ -397,7 +398,11 @@ body.cover-on{overflow:hidden}
   /* iPhone: sessão de áudio do Safari. 'playback' = só tocar (sai no fone em qualidade normal); 'auto' = permite o microfone */
   function sess(t){try{if(navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}}
   var origGUM=md&&md.getUserMedia?md.getUserMedia.bind(md):null;
-  var held=null,holding=null,noHold=false,failAt=0,onClose=null;
+  var held=null,holding=null,noHold=false,failAt=0,onClose=null,lastRecEnd=0,logLines=[];
+  function dbg(m){try{var t=new Date();var p=function(n){return (n<10?'0':'')+n};
+    logLines.push(p(t.getHours())+':'+p(t.getMinutes())+':'+p(t.getSeconds())+' '+m+' [sessao='+(navigator.audioSession?navigator.audioSession.type:'?')+']');
+    if(logLines.length>40)logLines.shift();
+    var el=document.getElementById('foneLog');if(el)el.textContent=logLines.join('\n');}catch(e){}}
 
   function live(s){return s&&s.getAudioTracks().some(function(t){return t.readyState==='live'})}
   function audioC(){var a={echoCancellation:true,noiseSuppression:true,autoGainControl:true};if(cfg.mic)a.deviceId={ideal:cfg.mic};return a}
@@ -426,7 +431,7 @@ body.cover-on{overflow:hidden}
     return holding;
   }
   function release(){if(held){held.getTracks().forEach(function(t){t.stop()});held=null}}
-  window.IndusFone={ios:IOS,hold:hold,release:release,config:cfg,open:function(cb){onClose=cb||null;if(ov)open()}};
+  window.IndusFone={ios:IOS,hold:hold,release:release,config:cfg,dbg:dbg,open:function(cb){onClose=cb||null;if(ov)open()}};
 
   /* Reconhecimento de voz: abre o microfone do fone antes de começar a ouvir */
   ['SpeechRecognition','webkitSpeechRecognition'].forEach(function(n){
@@ -442,12 +447,12 @@ body.cover-on{overflow:hidden}
            Depois solta para 'auto': deixar a sessão fixada em 'playback' após a captura faz o iOS manter
            a rota no alto-falante do aparelho (só o 1º áudio saía no fone); 'playback' -> 'auto' devolve
            o roteamento ao sistema, e o prepOut() da fala seguinte volta para 'playback' já com a rota do fone. */
-        self.addEventListener('end',function(){setTimeout(function(){if(!holding)release();resetOut()},150)});
+        self.addEventListener('end',function(){lastRecEnd=Date.now();dbg('microfone terminou');setTimeout(function(){if(!holding)release();resetOut()},150)});
         self.addEventListener('error',function(ev){
           if(ev&&ev.error==='audio-capture'&&held){noHold=true;release();msg('O aparelho não deixou usar dois microfones ao mesmo tempo. Toque no microfone de novo.')}
         });
       }
-      if(IOS){sess('auto');return st.apply(self,args)}
+      if(IOS){sess('play-and-record');dbg('microfone abriu');return st.apply(self,args)}
       if(!cfg.on||noHold||live(held))return st.apply(self,args);
       var done=false;
       function go(){if(done)return;done=true;try{st.apply(self,args)}catch(e){}}
@@ -458,10 +463,18 @@ body.cover-on{overflow:hidden}
 
   /* Antes de a voz do app falar: fecha o microfone e volta o som para o modo normal (sai no fone) */
   function prepOut(){release();if(typeof stopLvl==='function'&&lvlStream)stopLvl();if(IOS&&cfg.ouvir!==false)sess('playback')}
-  /* Devolve o roteamento ao sistema: sessao fixada em 'playback' apos captura/teste
-     mantem a rota no alto-falante; 'playback' -> 'auto' restaura a rota do fone. */
-  function resetOut(){if(IOS&&cfg.ouvir!==false){sess('playback');setTimeout(function(){sess('auto')},250)}}
-  if(window.IndusFone)window.IndusFone.resetOut=resetOut;
+  /* Rodada 3: NUNCA voltar para 'auto' depois da captura. Em 'auto' o WebKit
+     reinfere a categoria de captura (play-and-record + DefaultToSpeaker) e a
+     rota fica no alto-falante: era isso que jogava a sequencia da conversa
+     para o aparelho. Orientacao Apple/WebKit: 'play-and-record' antes de
+     capturar, 'playback' depois da captura e MANTER 'playback'. */
+  function resetOut(){if(IOS&&cfg.ouvir!==false){sess('playback');dbg('sessao -> playback (mantida)')}}
+  /* Antes de tocar uma fala: garante 'playback' e, se o microfone acabou de
+     fechar, espera a rota assentar (a captura ainda esta desmontando). */
+  function prepareOut(){prepOut();var wait=lastRecEnd?900-(Date.now()-lastRecEnd):0;
+    if(wait>0){dbg('esperando rota assentar '+wait+'ms');return new Promise(function(r){setTimeout(function(){prepOut();r()},wait)})}
+    return Promise.resolve()}
+  if(window.IndusFone){window.IndusFone.resetOut=resetOut;window.IndusFone.prepareOut=prepareOut}
   try{
     if(window.speechSynthesis&&speechSynthesis.speak){
       var sp=speechSynthesis.speak.bind(speechSynthesis);
@@ -526,7 +539,7 @@ body.cover-on{overflow:hidden}
   function stopLvl(){cancelAnimationFrame(lvlRaf);if(lvlStream){lvlStream.getTracks().forEach(function(t){t.stop()});lvlStream=null}if(lvlCtx){lvlCtx.close().catch(function(){});lvlCtx=null}var l=$('foneLvl');if(l)l.style.width='0'}
   function startLvl(){
     stopLvl();if(!origGUM)return Promise.resolve();
-    if(IOS)sess('auto');
+    if(IOS)sess('play-and-record');
     return origGUM({audio:audioC()}).then(function(s){
       lvlStream=s;
       try{
@@ -559,7 +572,7 @@ body.cover-on{overflow:hidden}
     paint();
     $('foneOn').addEventListener('change',function(){cfg.on=this.checked;noHold=false;save();if(!cfg.on)release();msg(cfg.on?'Microfone do fone ativado.':'Usando o microfone padrão.')});
     $('foneAllow').addEventListener('click',startLvl);
-    $('foneOuvir').addEventListener('change',function(){cfg.ouvir=this.checked;save();if(!cfg.ouvir)sess('auto');paint();msg(cfg.ouvir?'A voz vai sair no fone. Toque em Testar som.':'A voz vai sair pela saída padrão do aparelho.')});
+    $('foneOuvir').addEventListener('change',function(){cfg.ouvir=this.checked;save();if(!cfg.ouvir)sess('playback');paint();msg(cfg.ouvir?'A voz vai sair no fone. Toque em Testar som.':'A voz vai sair pela saída padrão do aparelho.')});
     $('foneMic').addEventListener('change',function(){cfg.mic=this.value;save();release();startLvl()});
     $('foneOut').addEventListener('change',function(){cfg.out=this.value;save();applyOut()});
     $('foneTest').addEventListener('click',function(){
@@ -594,6 +607,6 @@ body.cover-on{overflow:hidden}
 <script src="vozes-es.js?v=vozes-es-1"></script>
 <script src="gramatica-es.js?v=gramatica-es-previa-1"></script>
 <script src="gramatica.js?v=gramatica-es-previa-1"></script>
-<script src="app.js?v=fone-audio-2"></script>
+<script src="app.js?v=fone-audio-3"></script>
 </body>
 </html>

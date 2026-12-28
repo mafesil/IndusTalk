@@ -200,32 +200,77 @@ if("speechSynthesis" in window){loadVoices();speechSynthesis.onvoiceschanged=loa
 function pickVoice(){const lang=acc().toLowerCase();const pref=voices.filter(v=>v.lang.replace("_","-").toLowerCase().startsWith(lang));
   return pref.find(v=>L.voiceRe.test(v.name))||pref[0]||voices.find(v=>v.lang.toLowerCase().startsWith(LANG))}
 let _natAudio=null,_natTimer=null,_natFile=null,_natSeq=0;
+let _natCtx=null,_natSrc=null;const _natBufs=new Map();
+function _dbg(m){try{if(window.IndusFone&&IndusFone.dbg)IndusFone.dbg(m)}catch(e){}}
+function _stopNat(){clearTimeout(_natTimer);if(_natSrc){try{_natSrc.onended=null;_natSrc.stop()}catch(e){}_natSrc=null}
+  if(_natAudio)try{_natAudio.pause()}catch(e){}}
+function _natContext(){if(_natCtx&&_natCtx.state!=="closed")return _natCtx;
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+  try{_natCtx=new AC()}catch(e){return null}return _natCtx}
+/* Destrava o AudioContext no primeiro toque: depois disso ele toca fora de
+   gesto (turnos seguintes da conversa) sem a rejeicao do play() do <audio>. */
+document.addEventListener("pointerdown",()=>{const c=_natContext();if(c&&c.state==="suspended")c.resume().catch(()=>{})},{passive:true});
+function _natBuffer(ctx,file){
+  if(_natBufs.has(file))return _natBufs.get(file);
+  const p=fetch(file).then(r=>{if(!r.ok)throw new Error("http "+r.status);return r.arrayBuffer()})
+    .then(b=>ctx.decodeAudioData(b));
+  _natBufs.set(file,p);
+  if(_natBufs.size>2)_natBufs.delete(_natBufs.keys().next().value);
+  p.catch(()=>_natBufs.delete(file));
+  return p;
+}
+/* Caminho principal (rodada 3): WebAudio. O elemento <audio> apos captura do
+   microfone no iOS ou era rejeitado ou roteava para o alto-falante; o
+   AudioContext desbloqueado toca o trecho por offset, na rota da sessao
+   'playback' (fone). Fallback: elemento <audio> de antes. */
+async function _speakWebAudio(file,seg,slow,seq){
+  const ctx=_natContext();if(!ctx)return false;
+  try{
+    if(window.IndusFone&&IndusFone.prepareOut)await IndusFone.prepareOut();
+    if(seq!==_natSeq)return 'cancel';
+    const buf=await _natBuffer(ctx,file);
+    if(seq!==_natSeq)return 'cancel';
+    if(ctx.state==="suspended")await ctx.resume();
+    if(seq!==_natSeq)return 'cancel';
+    const src=ctx.createBufferSource();src.buffer=buf;src.playbackRate.value=slow?0.75:1;
+    src.connect(ctx.destination);_natSrc=src;
+    _dbg("fala WebAudio "+file.split("/").pop()+" "+seg[1].toFixed(1)+"s ctx="+ctx.state);
+    return await new Promise(res=>{
+      src.onended=()=>{if(_natSrc===src)_natSrc=null;res(seq===_natSeq?true:'cancel')};
+      try{src.start(0,seg[1],Math.max(0.05,seg[2]-seg[1]))}catch(e){res(false)}
+    });
+  }catch(e){_dbg("WebAudio falhou ("+(e&&e.message||e)+"), tentando elemento");return false}
+}
 function speakNatural(text,slow){
   const V=LANG==="es"?(typeof VOZES_ES!=="undefined"?VOZES_ES:null):(typeof VOZES_EN!=="undefined"?VOZES_EN:null);
   if(!V)return null;
   const seg=V.map[String(text).replace(/’/g,"'")]||V.map[text];
   if(!seg)return null;
-  const seq=++_natSeq;
+  const seq=++_natSeq,file=V.files[seg[0]];
+  _stopNat();
+  return _speakWebAudio(file,seg,slow,seq).then(ok=>{
+    if(ok!==false)return ok;
+    if(seq!==_natSeq)return 'cancel';
+    return _speakElement(file,seg,slow,seq);
+  });
+}
+function _speakElement(file,seg,slow,seq){
   return new Promise(res=>{
     try{
-      const file=V.files[seg[0]];
       if(!_natAudio){_natAudio=new Audio();_natAudio.preload="auto"}
       clearTimeout(_natTimer);_natAudio.pause();
       _natAudio.playbackRate=slow?0.75:1;
-      /* Com fone no iPhone, o play() logo após o microfone pode ser rejeitado
-         (troca de sessão de áudio): tenta de novo em vez de ficar mudo. */
       const go=()=>{_natAudio.onloadedmetadata=null;_natAudio.onerror=null;let tries=0;
         const attempt=()=>{if(seq!==_natSeq){res('cancel');return}
           _natAudio.playbackRate=slow?0.75:1;
           try{_natAudio.currentTime=seg[1]}catch(e){}
           let p;try{p=_natAudio.play()}catch(e){p=Promise.reject(e)}
-          const started=()=>{if(seq!==_natSeq)return;
+          const started=()=>{if(seq!==_natSeq)return;_dbg("fala elemento "+file.split("/").pop());
             _natTimer=setTimeout(()=>{if(seq===_natSeq)_natAudio.pause();res()},Math.max(300,(seg[2]-seg[1])*1000/_natAudio.playbackRate))};
           if(p&&p.then)p.then(started,()=>{if(seq!==_natSeq){res('cancel');return}
             if(tries++<2)setTimeout(attempt,350);else res(false)});
           else started()};
         attempt()};
-      /* Arquivo que nao carrega (rede/404) nao pode travar nem ficar mudo: cai para a TTS */
       const failLoad=()=>{if(seq===_natSeq){_natFile=null;res(false)}};
       _natAudio.onerror=failLoad;
       setTimeout(()=>{if(seq===_natSeq&&_natAudio.onloadedmetadata)failLoad()},5000);
@@ -262,7 +307,7 @@ function speakZone(container,onAnswer,opts={}){
   if(mic)mic.onclick=()=>{
     if(activeRec){try{activeRec.stop()}catch(e){}return}
     err.innerHTML="";try{speechSynthesis.cancel()}catch(e){}
-    try{_natSeq++;clearTimeout(_natTimer);if(_natAudio)_natAudio.pause()}catch(e){}
+    try{_natSeq++;_stopNat()}catch(e){}
     const r=new SR();r.lang=acc();r.interimResults=true;r.maxAlternatives=3;r.continuous=false;
     let finals=[],alts=[],failed=false;
     r.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const res=e.results[i];
@@ -278,7 +323,7 @@ function speakZone(container,onAnswer,opts={}){
   };
   return {setHeard:t=>{const h=container.querySelector(".heard");if(h)h.textContent=t},disable:v=>{const m=container.querySelector(".mic");if(m)m.disabled=v||!SR;const b=container.querySelector(".typebox button");if(b)b.disabled=!!v}};
 }
-function stopAll(){try{speechSynthesis.cancel()}catch(e){}try{_natSeq++;if(typeof _natAudio!=="undefined"&&_natAudio){clearTimeout(_natTimer);_natAudio.pause()}}catch(e){}if(activeRec){try{activeRec.abort()}catch(e){}activeRec=null}}
+function stopAll(){try{speechSynthesis.cancel()}catch(e){}try{_natSeq++;_stopNat()}catch(e){}if(activeRec){try{activeRec.abort()}catch(e){}activeRec=null}}
 function micSVG(){return `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>`}
 function spkSVG(){return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>`}
 
@@ -525,7 +570,7 @@ function findPhrase(toks,i,tm){for(let len=Math.min(8,toks.length);len>=2;len--)
 function phrasesIn(toks,a,b,tm){const out=[];for(let st=a;st<=b;st++)for(let len=Math.min(8,b-st+1);len>=2;len--){
     const k=toks.slice(st,st+len).join(" "),tr=(tm&&tm[k])||L.PH[k];if(tr){out.push({st,len,tr});break}}return out}
 /* voz diferente para cada personagem (ou tom diferente, se o aparelho só tiver uma voz) */
-function speakAs(text,who){try{_natSeq++;clearTimeout(_natTimer);if(_natAudio)_natAudio.pause()}catch(e){}return new Promise(res=>{if(!("speechSynthesis" in window))return res();
+function speakAs(text,who){try{_natSeq++;_stopNat()}catch(e){}return new Promise(res=>{if(!("speechSynthesis" in window))return res();
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).replace(/’/g,"'"));u.lang=acc();
    const lang=acc().toLowerCase(),pref=voices.filter(v=>v.lang.replace("_","-").toLowerCase().startsWith(lang)),pool=pref.length?pref:voices.filter(v=>v.lang.toLowerCase().startsWith(LANG));
    const v0=pickVoice();let v=v0;if(who===1&&pool.length>1)v=pool.find(x=>x!==v0)||v0;if(v)u.voice=v;
