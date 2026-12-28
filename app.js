@@ -199,21 +199,31 @@ function loadVoices(){try{voices=speechSynthesis.getVoices()}catch(e){}}
 if("speechSynthesis" in window){loadVoices();speechSynthesis.onvoiceschanged=loadVoices}
 function pickVoice(){const lang=acc().toLowerCase();const pref=voices.filter(v=>v.lang.replace("_","-").toLowerCase().startsWith(lang));
   return pref.find(v=>L.voiceRe.test(v.name))||pref[0]||voices.find(v=>v.lang.toLowerCase().startsWith(LANG))}
-let _natAudio=null,_natTimer=null,_natFile=null;
+let _natAudio=null,_natTimer=null,_natFile=null,_natSeq=0;
 function speakNatural(text,slow){
   const V=LANG==="es"?(typeof VOZES_ES!=="undefined"?VOZES_ES:null):(typeof VOZES_EN!=="undefined"?VOZES_EN:null);
   if(!V)return null;
   const seg=V.map[String(text).replace(/’/g,"'")]||V.map[text];
   if(!seg)return null;
+  const seq=++_natSeq;
   return new Promise(res=>{
     try{
       const file=V.files[seg[0]];
       if(!_natAudio){_natAudio=new Audio();_natAudio.preload="auto"}
       clearTimeout(_natTimer);_natAudio.pause();
       _natAudio.playbackRate=slow?0.75:1;
-      const go=()=>{try{_natAudio.currentTime=seg[1]}catch(e){}
-        const p=_natAudio.play();if(p&&p.catch)p.catch(()=>res());
-        _natTimer=setTimeout(()=>{_natAudio.pause();res()},Math.max(300,(seg[2]-seg[1])*1000/_natAudio.playbackRate))};
+      /* Com fone no iPhone, o play() logo após o microfone pode ser rejeitado
+         (troca de sessão de áudio): tenta de novo em vez de ficar mudo. */
+      const go=()=>{_natAudio.onloadedmetadata=null;let tries=0;
+        const attempt=()=>{if(seq!==_natSeq)return;
+          try{_natAudio.currentTime=seg[1]}catch(e){}
+          let p;try{p=_natAudio.play()}catch(e){p=Promise.reject(e)}
+          const started=()=>{if(seq!==_natSeq)return;
+            _natTimer=setTimeout(()=>{if(seq===_natSeq)_natAudio.pause();res()},Math.max(300,(seg[2]-seg[1])*1000/_natAudio.playbackRate))};
+          if(p&&p.then)p.then(started,()=>{if(seq!==_natSeq)return;
+            if(tries++<2)setTimeout(attempt,350);else res()});
+          else started()};
+        attempt()};
       if(_natFile!==file){_natFile=file;_natAudio.src=file;_natAudio.onloadedmetadata=go;_natAudio.load()}
       else if(_natAudio.readyState>=1)go();
       else{_natAudio.onloadedmetadata=go;_natAudio.load()}
@@ -244,6 +254,7 @@ function speakZone(container,onAnswer,opts={}){
   if(mic)mic.onclick=()=>{
     if(activeRec){try{activeRec.stop()}catch(e){}return}
     err.innerHTML="";try{speechSynthesis.cancel()}catch(e){}
+    try{_natSeq++;clearTimeout(_natTimer);if(_natAudio)_natAudio.pause()}catch(e){}
     const r=new SR();r.lang=acc();r.interimResults=true;r.maxAlternatives=3;r.continuous=false;
     let finals=[],alts=[],failed=false;
     r.onresult=e=>{let interim="";for(let i=e.resultIndex;i<e.results.length;i++){const res=e.results[i];
@@ -259,7 +270,7 @@ function speakZone(container,onAnswer,opts={}){
   };
   return {setHeard:t=>{const h=container.querySelector(".heard");if(h)h.textContent=t},disable:v=>{const m=container.querySelector(".mic");if(m)m.disabled=v||!SR;const b=container.querySelector(".typebox button");if(b)b.disabled=!!v}};
 }
-function stopAll(){try{speechSynthesis.cancel()}catch(e){}try{if(typeof _natAudio!=="undefined"&&_natAudio){clearTimeout(_natTimer);_natAudio.pause()}}catch(e){}if(activeRec){try{activeRec.abort()}catch(e){}activeRec=null}}
+function stopAll(){try{speechSynthesis.cancel()}catch(e){}try{_natSeq++;if(typeof _natAudio!=="undefined"&&_natAudio){clearTimeout(_natTimer);_natAudio.pause()}}catch(e){}if(activeRec){try{activeRec.abort()}catch(e){}activeRec=null}}
 function micSVG(){return `<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8"/></svg>`}
 function spkSVG(){return `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/></svg>`}
 

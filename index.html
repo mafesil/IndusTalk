@@ -436,8 +436,10 @@ body.cover-on{overflow:hidden}
       var self=this,args=arguments;
       if(!self.__foneErr){
         self.__foneErr=true;
-        /* Solta o microfone do fone quando termina de ouvir: assim a voz do app volta a sair pelo fone em qualidade normal */
-        self.addEventListener('end',function(){setTimeout(function(){if(!holding)release()},150)});
+        /* Solta o microfone do fone quando termina de ouvir: assim a voz do app volta a sair pelo fone em qualidade normal.
+           No iPhone, volta a sessão para 'playback' já aqui: se ela só trocar no instante do play() da fala
+           seguinte, o Safari rejeita esse play e só o primeiro áudio da conversa toca. */
+        self.addEventListener('end',function(){setTimeout(function(){if(!holding)release();if(IOS&&cfg.ouvir!==false)sess('playback')},150)});
         self.addEventListener('error',function(ev){
           if(ev&&ev.error==='audio-capture'&&held){noHold=true;release();msg('O aparelho não deixou usar dois microfones ao mesmo tempo. Toque no microfone de novo.')}
         });
@@ -466,7 +468,9 @@ body.cover-on{overflow:hidden}
     var pl=HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play=function(){
       var el=this,args=arguments;
-      if(IOS&&cfg.ouvir!==false)sess('playback');
+      /* Mesmo preparo da voz sintetizada: solta o microfone do fone e volta a sessão
+         para 'playback' antes de tocar o áudio natural (antes só a TTS fazia isso) */
+      prepOut();
       if(sinkOk(el))return el.setSinkId(cfg.out).catch(function(){}).then(function(){return pl.apply(el,args)});
       return pl.apply(el,args);
     };
@@ -583,6 +587,6 @@ body.cover-on{overflow:hidden}
 <script src="vozes-es.js?v=vozes-es-1"></script>
 <script src="gramatica-es.js?v=gramatica-es-previa-1"></script>
 <script src="gramatica.js?v=gramatica-es-previa-1"></script>
-<script src="app.js?v=gramatica-es-previa-1"></script>
+<script src="app.js?v=fone-audio-1"></script>
 </body>
 </html>
