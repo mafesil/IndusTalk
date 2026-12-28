@@ -438,8 +438,11 @@ body.cover-on{overflow:hidden}
         self.__foneErr=true;
         /* Solta o microfone do fone quando termina de ouvir: assim a voz do app volta a sair pelo fone em qualidade normal.
            No iPhone, volta a sessão para 'playback' já aqui: se ela só trocar no instante do play() da fala
-           seguinte, o Safari rejeita esse play e só o primeiro áudio da conversa toca. */
-        self.addEventListener('end',function(){setTimeout(function(){if(!holding)release();if(IOS&&cfg.ouvir!==false)sess('playback')},150)});
+           seguinte, o Safari rejeita esse play e só o primeiro áudio da conversa toca.
+           Depois solta para 'auto': deixar a sessão fixada em 'playback' após a captura faz o iOS manter
+           a rota no alto-falante do aparelho (só o 1º áudio saía no fone); 'playback' -> 'auto' devolve
+           o roteamento ao sistema, e o prepOut() da fala seguinte volta para 'playback' já com a rota do fone. */
+        self.addEventListener('end',function(){setTimeout(function(){if(!holding)release();resetOut()},150)});
         self.addEventListener('error',function(ev){
           if(ev&&ev.error==='audio-capture'&&held){noHold=true;release();msg('O aparelho não deixou usar dois microfones ao mesmo tempo. Toque no microfone de novo.')}
         });
@@ -455,6 +458,10 @@ body.cover-on{overflow:hidden}
 
   /* Antes de a voz do app falar: fecha o microfone e volta o som para o modo normal (sai no fone) */
   function prepOut(){release();if(typeof stopLvl==='function'&&lvlStream)stopLvl();if(IOS&&cfg.ouvir!==false)sess('playback')}
+  /* Devolve o roteamento ao sistema: sessao fixada em 'playback' apos captura/teste
+     mantem a rota no alto-falante; 'playback' -> 'auto' restaura a rota do fone. */
+  function resetOut(){if(IOS&&cfg.ouvir!==false){sess('playback');setTimeout(function(){sess('auto')},250)}}
+  if(window.IndusFone)window.IndusFone.resetOut=resetOut;
   try{
     if(window.speechSynthesis&&speechSynthesis.speak){
       var sp=speechSynthesis.speak.bind(speechSynthesis);
@@ -527,7 +534,7 @@ body.cover-on{overflow:hidden}
         var buf=new Uint8Array(an.fftSize);
         (function loop(){an.getByteTimeDomainData(buf);var m=0;for(var i=0;i<buf.length;i++){var v=Math.abs(buf[i]-128);if(v>m)m=v}$('foneLvl').style.width=Math.min(100,m*1.6)+'%';lvlRaf=requestAnimationFrame(loop)})();
       }catch(e){}
-      if(IOS)setTimeout(function(){if(lvlStream===s){stopLvl();sess('playback');msg('Teste do microfone encerrado.')}},6000);
+      if(IOS)setTimeout(function(){if(lvlStream===s){stopLvl();resetOut();msg('Teste do microfone encerrado.')}},6000);
       return list();
     }).catch(function(e){msg('Não foi possível abrir o microfone: '+(e&&e.name==='NotAllowedError'?'permissão negada. Libere o microfone nas configurações do navegador.':(e&&e.message||'erro')))});
   }
@@ -536,7 +543,7 @@ body.cover-on{overflow:hidden}
     if(IOS){$('foneOuvir').checked=cfg.ouvir!==false;$('foneIos').style.display='block';$('foneAnd').style.display='none';$('foneOutWrap').style.display='none';$('foneNeed').style.display='none';$('foneLvlWrap').style.display='none';$('foneOutNote').style.display='none';$('foneOuvir').focus();return}
     list().then(startLvl);$('foneOn').focus();
   }
-  function close(){stopLvl();if(IOS)sess('playback');ov.classList.remove('on');paint();failAt=0;release();if(onClose){var f=onClose;onClose=null;try{f()}catch(e){}}}
+  function close(){stopLvl();resetOut();ov.classList.remove('on');paint();failAt=0;release();if(onClose){var f=onClose;onClose=null;try{f()}catch(e){}}}
   function paint(){var on=IOS?cfg.ouvir!==false:!!cfg.on;var b=$('foneBtn');if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}}
 
   function init(){
@@ -556,7 +563,7 @@ body.cover-on{overflow:hidden}
     $('foneMic').addEventListener('change',function(){cfg.mic=this.value;save();release();startLvl()});
     $('foneOut').addEventListener('change',function(){cfg.out=this.value;save();applyOut()});
     $('foneTest').addEventListener('click',function(){
-      stopLvl();release();if(IOS)sess('playback');else setTimeout(function(){if(ov.classList.contains('on'))startLvl()},3500);
+      stopLvl();release();if(IOS){sess('playback');setTimeout(resetOut,600)}else setTimeout(function(){if(ov.classList.contains('on'))startLvl()},3500);
       try{
         var c=new (window.AudioContext||AC)(),o=c.createOscillator(),g=c.createGain();
         o.frequency.value=660;g.gain.value=.15;o.connect(g);g.connect(c.destination);o.start();
@@ -587,6 +594,6 @@ body.cover-on{overflow:hidden}
 <script src="vozes-es.js?v=vozes-es-1"></script>
 <script src="gramatica-es.js?v=gramatica-es-previa-1"></script>
 <script src="gramatica.js?v=gramatica-es-previa-1"></script>
-<script src="app.js?v=fone-audio-1"></script>
+<script src="app.js?v=fone-audio-2"></script>
 </body>
 </html>

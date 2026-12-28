@@ -214,23 +214,31 @@ function speakNatural(text,slow){
       _natAudio.playbackRate=slow?0.75:1;
       /* Com fone no iPhone, o play() logo após o microfone pode ser rejeitado
          (troca de sessão de áudio): tenta de novo em vez de ficar mudo. */
-      const go=()=>{_natAudio.onloadedmetadata=null;let tries=0;
-        const attempt=()=>{if(seq!==_natSeq)return;
+      const go=()=>{_natAudio.onloadedmetadata=null;_natAudio.onerror=null;let tries=0;
+        const attempt=()=>{if(seq!==_natSeq){res('cancel');return}
+          _natAudio.playbackRate=slow?0.75:1;
           try{_natAudio.currentTime=seg[1]}catch(e){}
           let p;try{p=_natAudio.play()}catch(e){p=Promise.reject(e)}
           const started=()=>{if(seq!==_natSeq)return;
             _natTimer=setTimeout(()=>{if(seq===_natSeq)_natAudio.pause();res()},Math.max(300,(seg[2]-seg[1])*1000/_natAudio.playbackRate))};
-          if(p&&p.then)p.then(started,()=>{if(seq!==_natSeq)return;
-            if(tries++<2)setTimeout(attempt,350);else res()});
+          if(p&&p.then)p.then(started,()=>{if(seq!==_natSeq){res('cancel');return}
+            if(tries++<2)setTimeout(attempt,350);else res(false)});
           else started()};
         attempt()};
+      /* Arquivo que nao carrega (rede/404) nao pode travar nem ficar mudo: cai para a TTS */
+      const failLoad=()=>{if(seq===_natSeq){_natFile=null;res(false)}};
+      _natAudio.onerror=failLoad;
+      setTimeout(()=>{if(seq===_natSeq&&_natAudio.onloadedmetadata)failLoad()},5000);
       if(_natFile!==file){_natFile=file;_natAudio.src=file;_natAudio.onloadedmetadata=go;_natAudio.load()}
       else if(_natAudio.readyState>=1)go();
       else{_natAudio.onloadedmetadata=go;_natAudio.load()}
-    }catch(e){res()}
+    }catch(e){res(false)}
   });
 }
-function speak(text,slow){const nat=speakNatural(text,slow);if(nat)return nat;
+function speak(text,slow){const nat=speakNatural(text,slow);
+if(nat)return nat.then(ok=>ok===false?speakTTS(text,slow):ok);
+return speakTTS(text,slow)}
+function speakTTS(text,slow){
 return new Promise(res=>{if(!("speechSynthesis" in window))return res();
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).replace(/’/g,"'"));u.lang=acc();const v=pickVoice();if(v)u.voice=v;
    u.rate=slow?0.7:P.settings.rate;u.onend=res;u.onerror=res;speechSynthesis.speak(u)}catch(e){res()}})}
@@ -266,7 +274,7 @@ function speakZone(container,onAnswer,opts={}){
       const text=finals.join(" ").trim();
       if(text){const cands=[text];if(finals.length===1)alts.slice(1).forEach(a=>cands.push(a));onAnswer(cands,text)}
       else if(!failed){heard.textContent="Não ouvi nada. Toque e fale de novo."}};
-    try{r.start();activeRec=r;mic.classList.add("on");mic.setAttribute("aria-label","Parar");heard.textContent="Ouvindo…"}catch(e){err.innerHTML=`<div class="warnbox">Não foi possível iniciar o microfone. Digite a resposta.</div>`;tb.classList.add("on")}
+    try{r.start();activeRec=r;mic.classList.add("on");mic.setAttribute("aria-label","Parar");heard.textContent="Ouvindo…"}catch(e){if(window.IndusFone&&IndusFone.resetOut)IndusFone.resetOut();err.innerHTML=`<div class="warnbox">Não foi possível iniciar o microfone. Digite a resposta.</div>`;tb.classList.add("on")}
   };
   return {setHeard:t=>{const h=container.querySelector(".heard");if(h)h.textContent=t},disable:v=>{const m=container.querySelector(".mic");if(m)m.disabled=v||!SR;const b=container.querySelector(".typebox button");if(b)b.disabled=!!v}};
 }
@@ -517,7 +525,7 @@ function findPhrase(toks,i,tm){for(let len=Math.min(8,toks.length);len>=2;len--)
 function phrasesIn(toks,a,b,tm){const out=[];for(let st=a;st<=b;st++)for(let len=Math.min(8,b-st+1);len>=2;len--){
     const k=toks.slice(st,st+len).join(" "),tr=(tm&&tm[k])||L.PH[k];if(tr){out.push({st,len,tr});break}}return out}
 /* voz diferente para cada personagem (ou tom diferente, se o aparelho só tiver uma voz) */
-function speakAs(text,who){return new Promise(res=>{if(!("speechSynthesis" in window))return res();
+function speakAs(text,who){try{_natSeq++;clearTimeout(_natTimer);if(_natAudio)_natAudio.pause()}catch(e){}return new Promise(res=>{if(!("speechSynthesis" in window))return res();
   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(text).replace(/’/g,"'"));u.lang=acc();
    const lang=acc().toLowerCase(),pref=voices.filter(v=>v.lang.replace("_","-").toLowerCase().startsWith(lang)),pool=pref.length?pref:voices.filter(v=>v.lang.toLowerCase().startsWith(LANG));
    const v0=pickVoice();let v=v0;if(who===1&&pool.length>1)v=pool.find(x=>x!==v0)||v0;if(v)u.voice=v;
