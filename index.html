@@ -306,7 +306,7 @@ body.cover-on{overflow:hidden}
   <p class="cover-sub">Qual idioma você quer praticar?</p>
   <div class="langs" id="coverLangs" role="group" aria-label="Escolha o idioma"></div>
   <p class="cover-me" id="coverMe"></p>
-  <p class="cover-credit">Desenvolvido por <b>Matheus Bruno</b> · versão 3.1</p>
+  <p class="cover-credit">Desenvolvido por <b>Matheus Bruno</b> · <span data-app-version>Versão 2026.12.28.1</span></p>
  </div>
 </section>
 <header class="top"><div class="top-in">
@@ -608,5 +608,10 @@ body.cover-on{overflow:hidden}
 <script src="gramatica-es.js?v=gramatica-es-previa-1"></script>
 <script src="gramatica.js?v=gramatica-es-previa-1"></script>
 <script src="app.js?v=fone-audio-3"></script>
+<script>
+/* subir a versão a cada publicação (regra do Matheus) */
+const APP_VERSION = "2026.12.28.1";
+document.querySelectorAll("[data-app-version]").forEach(function(el){ el.textContent = "Versão " + APP_VERSION; });
+</script>
 </body>
 </html>
