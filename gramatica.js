@@ -10639,10 +10639,10 @@ function gesc(s){return String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",
 function gramData(){const es=typeof LANG!=="undefined"&&LANG==="es"&&typeof GRAM_ES_LICOES!=="undefined";
   return es?{key:GRAM_ES_KEY,mapa:GRAM_ES_MAPA,niveis:GRAM_ES_NIVEIS,licoes:GRAM_ES_LICOES,
     titulo:"Gramática · Español",langAttr:"es",
-    intro:(a,b)=>`Leitura calma, uma etapa por vez: como montar, quando usar e por que a estrutura existe, com exemplos do dia a dia e da manutenção. São ${a} lições e ${b} revisões, do A1 ao C1, na ordem de estudo. Esta aba é a gramática do <b>espanhol</b>; no modo inglês, a aba mostra a gramática do inglês.`}
+    intro:(a,b)=>`${a} lições e ${b} revisões.`}
   :{key:GRAM_KEY,mapa:GRAM_MAPA,niveis:GRAM_NIVEIS,licoes:GRAM_LICOES,
     titulo:"Gramática · Inglês",langAttr:"en",
-    intro:(a,b)=>`Leitura calma, uma etapa por vez: como montar, quando usar e por que a estrutura existe, com exemplos do dia a dia e da manutenção. São ${a} lições e ${b} revisões, do A1 ao C1, na ordem de estudo. Esta aba é a gramática do <b>inglês</b>; no modo espanhol, a aba mostra a gramática do espanhol.`}}
+    intro:(a,b)=>`${a} lições e ${b} revisões.`}}
 function gramLidas(D){D=D||gramData();try{const o=JSON.parse(localStorage.getItem(D.key)||"{}");const l=o&&o.lidas;return (l&&typeof l==="object"&&!Array.isArray(l))?l:{}}catch(e){return {}}}
 function gramMarcar(id,on,D){D=D||gramData();const lidas=gramLidas(D);if(on)lidas[id]=true;else delete lidas[id];
   try{localStorage.setItem(D.key,JSON.stringify({lidas}))}catch(e){}return lidas}
@@ -10658,7 +10658,6 @@ function renderGramList(){view="home";closeSheet();
   let lvHTML="";
   for(const nv of D.niveis){const ls=D.licoes.filter(l=>l.nivel===nv.nivel);if(!ls.length)continue;
     lvHTML+=`<h3 class="lvh"><span>${nv.nivel} · ${gesc(nv.nome)}</span><span class="lvc">${ls.filter(l=>lidas[l.id]).length} de ${ls.length} lidas</span></h3>
-     <p class="sec-d">Ao terminar este nível, você consegue: ${nv.objetivos.map(gesc).join(" · ").toLowerCase()}.</p>
      <div class="list">${ls.map(l=>`
       <button class="row ${lidas[l.id]?"done":""}" data-g="${l.id}"><span class="av">${l.n}</span>
        <span class="tx"><span class="tt">${gesc(l.titulo)}</span><span class="dd" style="display:block">${gesc(l.subtitulo)}</span></span>
@@ -10668,7 +10667,6 @@ function renderGramList(){view="home";closeSheet();
   <p class="sec-d">${D.intro(D.licoes.filter(l=>l.tipo!=="revisao").length,D.licoes.filter(l=>l.tipo==="revisao").length)}</p>
   <div class="goal"><div class="goal-row"><span>Progresso da gramática</span><span>${done} de ${D.licoes.length} lições e revisões lidas</span></div><div class="track"><i style="width:${pct}%"></i></div></div>
   <h2 class="sec">Mapa dos tempos verbais</h2>
-  <p class="sec-d">Os tempos principais e a ideia de cada um. Toque num tempo para abrir a lição dele.</p>
   <div class="list">${mapa}</div>
   ${lvHTML}`;
   bindHead();
@@ -10681,7 +10679,6 @@ function renderGramLesson(id){const D=gramData(),i=D.licoes.findIndex(l=>l.id===
   const exPar=([en,pt])=>`<div class="gr-ex"><div lang="${D.langAttr}">${gesc(en)}</div><div class="gr-pt">${gesc(pt)}</div></div>`;
   const treinoHTML=`
    <h2 class="gr-h">${rev?"Teste do nível":"Mini-treino de leitura"}</h2>
-   <p class="note">Pense na resposta e toque para conferir.</p>
    ${l.treino.map(([q,a],k)=>`
     <div class="gr-treino"><p><b>${k+1}.</b> ${gesc(q)}</p>
      <button class="chip" data-reveal="${k}" aria-expanded="false">Mostrar resposta</button>

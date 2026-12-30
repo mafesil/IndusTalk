@@ -306,7 +306,7 @@ body.cover-on{overflow:hidden}
   <p class="cover-sub">Qual idioma você quer praticar?</p>
   <div class="langs" id="coverLangs" role="group" aria-label="Escolha o idioma"></div>
   <p class="cover-me" id="coverMe"></p>
-  <p class="cover-credit">Desenvolvido por <b>Matheus Bruno</b> · <span data-app-version>Versão 2026.12.30.1</span></p>
+  <p class="cover-credit">Desenvolvido por <b>Matheus Bruno</b> · <span data-app-version>Versão 2026.12.30.2</span></p>
  </div>
 </section>
 <header class="top"><div class="top-in">
@@ -361,11 +361,8 @@ body.cover-on{overflow:hidden}
 <div class="fone-ov" id="foneOv" role="dialog" aria-modal="true" aria-labelledby="foneTitle">
  <div class="fone-box">
   <h2 id="foneTitle">🎧 Fone de ouvido</h2>
-  <p>Ouça e fale pelo fone (com fio ou Bluetooth). Conecte o fone antes de abrir esta tela.</p>
   <div id="foneIos" style="display:none">
    <label class="fone-sw"><input type="checkbox" id="foneOuvir"> Ouvir pelo fone</label>
-   <p>Com esta opção ligada, a voz do app sai no fone (com fio ou Bluetooth) sempre que ele estiver conectado. O microfone continua sendo o do aparelho.</p>
-   <p>Se a voz ainda sair no alto-falante: abra a <b>Central de Controle</b>, toque no ícone de saída de áudio (AirPlay) e escolha o fone. Se não resolver, feche esta aba do Safari e abra o site de novo.</p>
   </div>
   <div id="foneAnd">
   <label class="fone-sw"><input type="checkbox" id="foneOn"> Usar o microfone do fone</label>
@@ -373,13 +370,11 @@ body.cover-on{overflow:hidden}
   <select id="foneMic"></select>
   </div>
   <p id="foneNeed" style="display:none"><button class="btn wide" id="foneAllow" type="button">Testar o microfone</button></p>
-  <div id="foneLvlWrap"><div class="fone-meter" aria-hidden="true"><i id="foneLvl"></i></div>
-  <p>Fale algo: a barra deve se mexer.</p></div>
+  <div id="foneLvlWrap"><div class="fone-meter" aria-hidden="true"><i id="foneLvl"></i></div></div>
   <div id="foneOutWrap">
    <label for="foneOut">Saída de som</label>
    <select id="foneOut"></select>
   </div>
-  <p id="foneOutNote">A voz das conversas sai pelo som padrão do aparelho: com o fone conectado, ela vai para o fone.</p>
   <div class="fone-row">
    <button class="btn ghost" id="foneTest" type="button">🔊 Testar som</button>
    <button class="btn" id="foneClose" type="button">Pronto</button>
@@ -553,7 +548,7 @@ body.cover-on{overflow:hidden}
   }
   function open(){
     ov.classList.add('on');$('foneOn').checked=!!cfg.on;msg('');
-    if(IOS){$('foneOuvir').checked=cfg.ouvir!==false;$('foneIos').style.display='block';$('foneAnd').style.display='none';$('foneOutWrap').style.display='none';$('foneNeed').style.display='none';$('foneLvlWrap').style.display='none';$('foneOutNote').style.display='none';$('foneOuvir').focus();return}
+    if(IOS){$('foneOuvir').checked=cfg.ouvir!==false;$('foneIos').style.display='block';$('foneAnd').style.display='none';$('foneOutWrap').style.display='none';$('foneNeed').style.display='none';$('foneLvlWrap').style.display='none';$('foneOuvir').focus();return}
     list().then(startLvl);$('foneOn').focus();
   }
   function close(){stopLvl();resetOut();ov.classList.remove('on');paint();failAt=0;release();if(onClose){var f=onClose;onClose=null;try{f()}catch(e){}}}
@@ -606,11 +601,11 @@ body.cover-on{overflow:hidden}
 <script src="vozes-en.js?v=vozes-en-1"></script>
 <script src="vozes-es.js?v=vozes-es-1"></script>
 <script src="gramatica-es.js?v=gramatica-es-previa-1"></script>
-<script src="gramatica.js?v=gramatica-es-previa-1"></script>
-<script src="app.js?v=fone-audio-3"></script>
+<script src="gramatica.js?v=sem-texto-20261230"></script>
+<script src="app.js?v=sem-texto-20261230"></script>
 <script>
 /* subir a versão a cada publicação (regra do Matheus) */
-const APP_VERSION = "2026.12.30.1";
+const APP_VERSION = "2026.12.30.2";
 document.querySelectorAll("[data-app-version]").forEach(function(el){ el.textContent = "Versão " + APP_VERSION; });
 </script>
 <style>/* auditoria 2026-12-30: trava lateral + título longo sem estourar */

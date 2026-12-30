@@ -1,12 +1,7 @@
 /* =========================================================
    NÍVEIS, IDIOMAS E TRILHA (sempre em ordem, do mais fácil ao mais difícil)
    ========================================================= */
-const LEVELS={
- 1:["Iniciante","Frases curtas: se apresentar, tomar um café, fazer compras, a primeira medição."],
- 2:["Básico","Passado simples, pedidos, perguntas do dia a dia e rotina de manutenção."],
- 3:["Intermediário","Imprevistos, viagens, planos com amigos e conversas técnicas."],
- 4:["Pós-intermediário","Entrevista, reclamações, reuniões, ressonância e suporte técnico."],
- 5:["Avançado","Negociar, discordar com diplomacia, contar histórias e defender diagnósticos."]};
+const LEVELS={1:["Iniciante"],2:["Básico"],3:["Intermediário"],4:["Pós-intermediário"],5:["Avançado"]};
 const CAT_LABEL={life:"Dia a dia",work:"Manutenção",gratt:"GRATT",vib:"Vibração"};
 const VIB_IDS=new Set(["handover","manager","spectrum","sensors","monthly"]);
 const SCN_LV={handover:2,lube:2,parts:2,cip:2,induction:2,manager:3,loto:3,visit:3,align:4,sensors:4,pickup:4,monthly:4,warranty:4,tricanter:4,spectrum:5,workshop:5,blood:5,process:5};
@@ -65,12 +60,10 @@ const LANGS={
  en:{code:"en",name:"Inglês",native:"English",brand:"IndusTalk English",inLang:"em inglês",
    accents:[["en-US","Americano"],["en-GB","Britânico"]],
    hello:"Do “nice to meet you” ao chão de fábrica.",sample:"Hello! Nice to meet you.",
-   vocabD:"Em ordem de nível: frases do dia a dia, os verbos mais usados (get, go, make, do, have, take, keep, put, give…), phrasal verbs, expressões e termos técnicos.",
    voiceRe:/natural|neural|google|samantha|aria|jenny|guy|daniel|serena|libby|ryan/i,S:SCN_EN,U:UNITS_EN},
  es:{code:"es",name:"Espanhol",native:"Español",brand:"IndusTalk Español",inLang:"em espanhol",
    accents:[["es-ES","Espanha"],["es-MX","México"]],
    hello:"Do “mucho gusto” ao chão de fábrica.",sample:"¡Hola! Mucho gusto.",
-   vocabD:"Em ordem de nível: frases do dia a dia, os verbos mais usados (tener, hacer, ir, poner, dar, quedar, llevar, echar…), verbos com preposição, modismos e termos técnicos.",
    voiceRe:/natural|neural|google|monica|paulina|jorge|helena|laura|elvira|alvaro|dalia|sabina/i,S:SCN_ES,U:UNITS_ES}
 };
 for(const k in LANGS){const Lg=LANGS[k];
@@ -296,7 +289,7 @@ function speakZone(container,onAnswer,opts={}){
   const tm=!SR||!!P.settings.typeMode;
   container.innerHTML=`<div class="miczone">
     ${tm?"":`<button class="mic" aria-label="Falar" title="Toque e fale ${L.inLang}">${micSVG()}</button>`}
-    <div class="heard" aria-live="polite">${tm?`Modo ditado: toque na caixa, depois no microfone do teclado, e fale ${L.inLang}.`:`Toque no microfone e fale ${L.inLang}`}</div>
+    <div class="heard" aria-live="polite"></div>
     <div class="typebox ${tm?"on":""}"><input type="text" lang="${LANG}" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="Fale pelo ditado do teclado" aria-label="Resposta por ditado ou digitada"><button class="btn">Enviar</button></div>
     ${SR?`<button class="linkbtn tg">${tm?"Tentar o microfone do app":"Usar o ditado do teclado"}</button>`:""}
     <div class="err"></div></div>`;
@@ -389,27 +382,23 @@ function renderHome(keep){view="home";if(keep!==true)top0();
   let lvHTML="";
   for(let lv=1;lv<=5;lv++){const ss=list.filter(s=>s.lv===lv);if(!ss.length)continue;
     lvHTML+=`<h3 class="lvh"><span>Nível ${lv} · ${LEVELS[lv][0]}</span><span class="lvc">${ss.filter(isDone).length} de ${ss.length}</span></h3>
-     <p class="sec-d">${LEVELS[lv][1]}</p><div class="list">${ss.map(s=>scnRow(s,s===ns?"Próxima":"")).join("")}</div>`}
+     <div class="list">${ss.map(s=>scnRow(s,s===ns?"Próxima":"")).join("")}</div>`}
   const F=[["all","Tudo"],["life","Dia a dia"],["work","Trabalho"],["vib","Vibração"]];
   app.innerHTML=`
   ${homeHead()}
   <div class="goal"><div class="goal-row"><span>Meta do dia</span><span>${today} de ${GOAL} XP</span></div><div class="track"><i style="width:${pct}%"></i></div></div>
   <h2 class="sec">Continue de onde parou</h2>
-  <p class="sec-d">A próxima conversa e a próxima unidade de vocabulário, na ordem da trilha.</p>
-  ${ns||nu?`<div class="list">${ns?scnRow(ns,"Próxima"):""}${nu?unitRow(nu,"Vocabulário · Nível "+nu.lv):""}</div>`:`<div class="warnbox">Você concluiu a trilha inteira. Repita as conversas escolhendo outras respostas.</div>`}
+  ${ns||nu?`<div class="list">${ns?scnRow(ns,"Próxima"):""}${nu?unitRow(nu,"Vocabulário · Nível "+nu.lv):""}</div>`:""}
   <h2 class="sec">Trilha de conversas</h2>
-  <p class="sec-d">Do nível 1 ao 5: frases mais longas, novos tempos verbais e situações mais difíceis a cada etapa. Há conversas de análise de vibração em todos os níveis. ${doneCount} de ${PATH.length} concluídas.</p>
+  <p class="sec-d">${doneCount} de ${PATH.length} concluídas.</p>
   <div class="topics" role="group" aria-label="Filtrar conversas">${F.map(([k,l])=>`<button class="topic" data-f="${k}" aria-pressed="${filt===k}">${l}</button>`).join("")}</div>
   ${lvHTML}
   <h2 class="sec">Vocabulário falado</h2>
-  <p class="sec-d">${L.vocabD} Cada termo fica dominado depois de 3 acertos.</p>
   <div class="list">${UNIT_PATH.map(u=>unitRow(u,"Nível "+u.lv)).join("")}</div>
   <div class="settings">
     <label>Sotaque da voz <select id="setAcc">${L.accents.map(([v,l])=>`<option value="${v}">${l}</option>`).join("")}</select></label>
     <label>Velocidade da voz <select id="setRate"><option value="0.8">Devagar</option><option value="0.95">Normal</option><option value="1.1">Rápida</option></select></label>
     <label>Como responder <select id="setMode"><option value="mic">Microfone do app</option><option value="dict">Ditado do teclado</option></select></label>
-    <div class="note">Para falar, use Chrome ou Edge e permita o microfone. O medidor de “desvio” funciona como um alarme de vibração: até 20 mm/s a pronúncia está normal, acima de 25 mm/s é alarme e vale repetir.</div>
-    <div class="note">O progresso de cada idioma fica guardado neste navegador. Para levar para outro aparelho, salve um arquivo aqui e carregue no outro.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn ghost" id="bkSave">Salvar progresso</button><button class="btn ghost" id="bkLoad">Carregar progresso</button><input type="file" id="bkFile" accept=".json,application/json" hidden></div>
   </div>`;
   bindHead();
@@ -442,7 +431,7 @@ function renderScenario(id){view="scn";stopAll();top0();
   app.querySelector(".back").onclick=()=>{stopAll();renderHome()};
   const chat=document.getElementById("chat"),turn=document.getElementById("turn");
   function show(nid){const n=s.nodes[nid];if(n.say){chat.appendChild(themBubble(n.say,n.pt));speak(n.say)}const hasW=n.replies.some(r=>r.wrong);
-    turn.innerHTML=`<div class="turn"><h3>${hasW?`Sua vez: escolha a resposta que combina com a conversa e diga ${L.inLang}`:`Sua vez: diga uma destas respostas ${L.inLang}`}</h3>
+    turn.innerHTML=`<div class="turn"><h3>Sua vez</h3>
       ${n.replies.map((r,i)=>`<div class="opt" data-i="${i}"><span class="e" lang="${LANG}">${esc(disp(r.en))}</span><span class="p">${esc(r.pt)}</span>
        <span class="oa"><button class="chip" data-a="hear">${spkSVG()} Ouvir</button><button class="chip" data-a="pt" aria-pressed="false">Tradução</button></span></div>`).join("")}
       <div id="sz"></div><div id="res"></div></div>`;
@@ -465,7 +454,7 @@ function renderScenario(id){view="scn";stopAll();top0();
     const pr=PR().scn;pr[s.id]={done:true,best:Math.max((pr[s.id]&&pr[s.id].best)||0,Math.round(avg*100))};save();
     const dev=deviation(avg),[z,zl]=zoneOf(dev);
     const pi=PATH.indexOf(s),nx=PATH.slice(pi+1).find(x=>!isDone(x))||PATH.slice(0,pi).find(x=>!isDone(x))||null;
-    turn.innerHTML=`<div class="turn sum"><h2>Conversa concluída</h2>${Object.values(s.nodes).some(n=>n.replies.filter(r=>!r.wrong).length>1)?`<p class="note">Na próxima vez, escolha outras respostas: a conversa segue por outro caminho.</p>`:`<p class="note">Repita a conversa para ganhar fluência: ela também está no modo leitura.</p>`}
+    turn.innerHTML=`<div class="turn sum"><h2>Conversa concluída</h2>
      ${nx&&nx.lv>s.lv?`<span class="lvup">Próximo passo: Nível ${nx.lv} · ${LEVELS[nx.lv][0]}</span>`:""}
      <div class="kpis"><div><b>${turns}</b><span>falas suas</span></div><div><b>${dev}</b><span>desvio médio (mm/s)</span></div><div><b>+${xp}</b><span>XP</span></div></div>
      <p><span class="zone ${z}">${zl}</span></p>
@@ -511,7 +500,7 @@ function renderLesson(uid){view="lesson";stopAll();top0();const u=UNITS.find(x=>
       const pass=best>=.5;
       res.innerHTML=gaugeHTML(best)+`<div style="margin:8px 0 4px" class="note">Você disse: “${esc(disp(said))}”</div>`+wordsHTML(said,target)+
         `<div style="display:flex;gap:10px;justify-content:center;margin-top:14px">${pass?`<button class="btn" id="nx">Continuar</button>`:`<button class="btn ghost" id="sk">Pular</button>`}</div>
-        ${pass?"":`<div class="note" style="margin-top:8px">Ouça de novo e repita. ${tries>=2?"Se preferir, pule e volte depois.":""}</div>`}`;
+        `;
       if(pass){zone.disable(true);const key=u.id+":"+it.i;W[key]=(W[key]||0)+1;okc++;sims.push(best);const g=best>=.85?10:6;xp+=g;addXP(g);toast(`+${g} XP`);
         document.getElementById("nx").onclick=()=>{pos++;step()};speak(target)}
       else{document.getElementById("sk").onclick=()=>{sims.push(best);pos++;step()};if(it.kind==="recall")speak(t[0],true)}
@@ -582,7 +571,6 @@ function nextText(){return L.RPATH.find(t=>!isRead(t))||null}
 function homeHead(){return `<section class="hello">
     <div class="lang-pill">${flagGear(LANG,22,"pill")} <span>Aprendendo ${L.name.toLowerCase()}</span> <button class="linkbtn" id="chLang">trocar</button></div>
     <h1>${L.hello}</h1>
-    <p>${homeTab==="read"?"Diálogos que sobem de nível, do dia a dia à análise de vibração. Toque numa palavra ou selecione um trecho para ver a tradução.":homeTab==="gram"?(LANG==="es"?"A gramática do espanhol explicada com calma: como montar, quando usar e por que cada estrutura existe.":"A gramática do inglês explicada com calma: como montar, quando usar e por que cada estrutura existe."):"Siga a trilha: as conversas começam simples e sobem de nível. Você ouve, responde em voz alta e a conversa segue o que você disse."}</p>
   </section>
   <div class="tabs" role="tablist" aria-label="Modo"><button role="tab" data-tab="talk" aria-selected="${homeTab==="talk"}">Conversar</button><button role="tab" data-tab="read" aria-selected="${homeTab==="read"}">Ler</button><button role="tab" data-tab="gram" aria-selected="${homeTab==="gram"}">Gramática</button></div>`}
 function bindHead(){const c=document.getElementById("chLang");if(c)c.onclick=()=>openCover();
@@ -599,12 +587,12 @@ function renderReadList(){view="home";closeSheet();
   app.innerHTML=`${homeHead()}
   <div class="goal"><div class="goal-row"><span>Meta do dia</span><span>${today} de ${GOAL} XP</span></div><div class="track"><i style="width:${pct}%"></i></div></div>
   <h2 class="sec">Continue lendo</h2>
-  ${nt?`<div class="list">${textRow(nt,"Próximo")}</div>`:`<div class="warnbox">Você leu todos os diálogos. Releia os de nível mais alto para fixar o vocabulário.</div>`}
+  ${nt?`<div class="list">${textRow(nt,"Próximo")}</div>`:""}
   <h2 class="sec">Diálogos por nível</h2>
-  <p class="sec-d">Dia a dia, manutenção e vibração em todos os níveis, com situações diferentes das do modo Conversar. ${L.RPATH.filter(isRead).length} de ${L.RPATH.length} lidos.</p>
+  <p class="sec-d">${L.RPATH.filter(isRead).length} de ${L.RPATH.length} lidos.</p>
   ${lvHTML}
   <h2 class="sec">Minhas palavras</h2>
-  <p class="sec-d">${saved.length?`${saved.length} ${saved.length===1?"palavra ou expressão salva":"palavras e expressões salvas"} durante a leitura.`:"Na leitura, toque numa palavra ou selecione um trecho e use “Salvar” para guardar aqui."}</p>
+  ${saved.length?`<p class="sec-d">${saved.length} ${saved.length===1?"palavra ou expressão salva":"palavras e expressões salvas"}.</p>`:""}
   ${saved.length?`<div class="terms">${saved.map((w,i)=>`<div class="term"><button class="iconbtn" data-sv="${i}" aria-label="Ouvir ${esc(w.t)}">${spkSVG()}</button>
      <div class="tx"><b lang="${LANG}">${esc(w.t)}</b><div class="tp">${esc(w.tr)}${w.src?` · <i>${esc(w.src)}</i>`:""}</div></div>
      <button class="iconbtn" data-del="${i}" aria-label="Remover ${esc(w.t)}">×</button></div>`).join("")}</div>`:""}`;
@@ -626,7 +614,6 @@ function renderReader(id){view="read";stopAll();top0();const t=L.R.find(x=>x.id=
   app.innerHTML=`<div class="sub"><button class="back">Voltar</button><div><h1 lang="${LANG}">${esc(t.title)}</h1><div class="who">${esc(t.pt)} · Nível ${t.lv} · ${LEVELS[t.lv][0]} · ${CAT_LABEL[t.cat]}</div></div></div>
    <div class="ctx">${esc(t.ctx)}<br><b>${esc(t.sp[0][0])}</b>, ${esc(t.sp[0][1])} · <b>${esc(t.sp[1][0])}</b>, ${esc(t.sp[1][1])}</div>
    <div class="rtools"><button class="chip" id="rPlay">${spkSVG()} Ouvir o diálogo</button><button class="chip" id="rPt" aria-pressed="false">Mostrar tradução das frases</button></div>
-   <p class="note">Toque numa palavra para ver a tradução, ou selecione um trecho arrastando o dedo ou o mouse.</p>
    <article class="reader dlg" id="reader" lang="${LANG}">${body}</article>
    <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center">
     <button class="btn" id="rDone">${isRead(t)?"Lido · voltar à lista":"Terminei a leitura"}</button>
