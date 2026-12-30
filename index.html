@@ -306,7 +306,7 @@ body.cover-on{overflow:hidden}
   <p class="cover-sub">Qual idioma você quer praticar?</p>
   <div class="langs" id="coverLangs" role="group" aria-label="Escolha o idioma"></div>
   <p class="cover-me" id="coverMe"></p>
-  <p class="cover-credit">Desenvolvido por <b>Matheus Bruno</b> · <span data-app-version>Versão 2026.12.28.1</span></p>
+  <p class="cover-credit">Desenvolvido por <b>Matheus Bruno</b> · <span data-app-version>Versão 2026.12.30.1</span></p>
  </div>
 </section>
 <header class="top"><div class="top-in">
@@ -610,8 +610,15 @@ body.cover-on{overflow:hidden}
 <script src="app.js?v=fone-audio-3"></script>
 <script>
 /* subir a versão a cada publicação (regra do Matheus) */
-const APP_VERSION = "2026.12.28.1";
+const APP_VERSION = "2026.12.30.1";
 document.querySelectorAll("[data-app-version]").forEach(function(el){ el.textContent = "Versão " + APP_VERSION; });
 </script>
+<style>/* auditoria 2026-12-30: trava lateral + título longo sem estourar */
+html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
+.row .tx,.row .tt,.row .dd,.term .tx{min-width:0;overflow-wrap:anywhere}
+.sub>div{min-width:0}
+.sub h1,.sub .who{overflow-wrap:anywhere}
+img,svg,video,canvas{max-width:100%}
+</style>
 </body>
 </html>
