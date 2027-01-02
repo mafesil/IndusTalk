@@ -10643,13 +10643,16 @@ function gramData(){const es=typeof LANG!=="undefined"&&LANG==="es"&&typeof GRAM
   :{key:GRAM_KEY,mapa:GRAM_MAPA,niveis:GRAM_NIVEIS,licoes:GRAM_LICOES,
     titulo:"Gramática · Inglês",langAttr:"en",
     intro:(a,b)=>`${a} lições e ${b} revisões.`}}
-function gramLidas(D){D=D||gramData();try{const o=JSON.parse(localStorage.getItem(D.key)||"{}");const l=o&&o.lidas;return (l&&typeof l==="object"&&!Array.isArray(l))?l:{}}catch(e){return {}}}
+function gramLidas(D){D=D||gramData();try{const o=JSON.parse(localStorage.getItem(D.key)||"{}");const l=o&&o.lidas;const out={};if(l&&typeof l==="object"&&!Array.isArray(l)){const ids=new Set(D.licoes.map(x=>x.id));for(const k in l)if(l[k]===true&&ids.has(k))out[k]=true}return out}catch(e){return {}}}
 function gramMarcar(id,on,D){D=D||gramData();const lidas=gramLidas(D);if(on)lidas[id]=true;else delete lidas[id];
   try{localStorage.setItem(D.key,JSON.stringify({lidas}))}catch(e){}return lidas}
+for(const _l of ["en","es"]){try{const _D=_l==="es"?{key:GRAM_ES_KEY,licoes:GRAM_ES_LICOES}:{key:GRAM_KEY,licoes:GRAM_LICOES};
+  const _raw=localStorage.getItem(_D.key);if(_raw!==null){const _limpo=JSON.stringify({lidas:gramLidas(_D)});
+  if(_limpo!==_raw)localStorage.setItem(_D.key,_limpo)}}catch(e){}}
 function gramCount(D){D=D||gramData();const l=gramLidas(D);return D.licoes.filter(x=>l[x.id]).length}
 function gramNum(id,D){D=D||gramData();const l=D.licoes.find(x=>x.id===id);return l?l.n:"?"}
 
-function renderGramList(){view="home";closeSheet();
+function renderGramList(){view="home";_pendingAdvance=null;closeSheet();
   const D=gramData(),lidas=gramLidas(D),done=gramCount(D),pct=Math.round(done/D.licoes.length*100);
   const mapa=D.mapa.map(m=>`
     <button class="row" data-g="${m.licao}"><span class="tx"><span class="tt" lang="${D.langAttr}">${gesc(m.tempo)}</span>
@@ -10673,7 +10676,7 @@ function renderGramList(){view="home";closeSheet();
   app.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>renderGramLesson(b.dataset.g));
 }
 
-function renderGramLesson(id){const D=gramData(),i=D.licoes.findIndex(l=>l.id===id);if(i<0)return renderGramList();
+function renderGramLesson(id){_pendingAdvance=null;const D=gramData(),i=D.licoes.findIndex(l=>l.id===id);if(i<0)return renderGramList();
   const l=D.licoes[i],prev=D.licoes[i-1],next=D.licoes[i+1],rev=l.tipo==="revisao";
   view="gram";if(typeof stopAll==="function")stopAll();top0();
   const exPar=([en,pt])=>`<div class="gr-ex"><div lang="${D.langAttr}">${gesc(en)}</div><div class="gr-pt">${gesc(pt)}</div></div>`;
