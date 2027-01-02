@@ -52,7 +52,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid 
 /* top bar */
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
 .top-in{max-width:620px;margin:0 auto;padding:10px 16px;display:flex;align-items:center;gap:12px}
-.brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.01em;font-size:17px;background:none;border:0;padding:0}
+.brand{display:flex;align-items:center;min-height:44px;gap:10px;font-weight:800;letter-spacing:-.01em;font-size:17px;background:none;border:0;padding:0}
 .brand svg{flex:none}
 .brand small{display:block;font-weight:500;font-size:11.5px;color:var(--muted);letter-spacing:0}
 .stats{margin-left:auto;display:flex;gap:14px;align-items:center;font-size:14px;font-weight:700}
@@ -181,7 +181,7 @@ select{font:inherit;font-size:14px;padding:6px 8px;border-radius:8px;border:1px 
 .topics{display:flex;flex-wrap:wrap;gap:8px;margin:6px 0 14px}
 .topic{border:1px solid var(--line);background:var(--surface);border-radius:99px;padding:8px 14px;font-size:14px;font-weight:600}
 .topic[aria-pressed="true"]{background:var(--wine);color:var(--wine-ink);border-color:var(--wine)}
-.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(120px);background:var(--graphite);color:var(--surface);padding:10px 18px;border-radius:99px;font-weight:700;font-size:14px;transition:transform .3s;z-index:20}
+.toast{pointer-events:none;position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) translateY(120px);background:var(--graphite);color:var(--surface);padding:10px 18px;border-radius:99px;font-weight:700;font-size:14px;transition:transform .3s;z-index:20}
 :root[data-theme="dark"] .toast{background:var(--text);color:var(--bg)}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .toast{background:var(--text);color:var(--bg)}}
 .toast.on{transform:translateX(-50%) translateY(0)}
@@ -306,7 +306,7 @@ body.cover-on{overflow:hidden}
   <p class="cover-sub">Qual idioma você quer praticar?</p>
   <div class="langs" id="coverLangs" role="group" aria-label="Escolha o idioma"></div>
   <p class="cover-me" id="coverMe"></p>
-  <p class="cover-credit">Desenvolvido por <b>Matheus Bruno</b> · <span data-app-version>Versão 2026.12.30.2</span></p>
+  <p class="cover-credit">Desenvolvido por <b>Matheus Bruno</b> · <span data-app-version>Versão 2027.01.02.1</span></p>
  </div>
 </section>
 <header class="top"><div class="top-in">
@@ -342,7 +342,7 @@ body.cover-on{overflow:hidden}
 })();
 </script>
 <style>
-.fone-ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:9000;padding:12px}
+.fone-ov{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:9000;padding:12px;padding-bottom:calc(12px + env(safe-area-inset-bottom));padding-top:calc(12px + env(safe-area-inset-top))}
 .fone-ov.on{display:flex}
 @media (min-width:560px){.fone-ov{align-items:center}}
 .fone-box{background:var(--surface,#fff);color:var(--text,#222);border:1px solid var(--line,#ddd);border-radius:18px;padding:18px;width:100%;max-width:440px;max-height:90vh;overflow:auto;font-size:15px}
@@ -350,7 +350,7 @@ body.cover-on{overflow:hidden}
 .fone-box p{margin:6px 0;color:var(--muted,#666);font-size:13.5px;line-height:1.4}
 .fone-box label{display:block;font-weight:700;font-size:14px;margin:14px 0 6px}
 .fone-box select{width:100%;font:inherit;font-size:15px;padding:10px;border-radius:10px;border:1px solid var(--line,#ddd);background:var(--surface2,#f6f6f6);color:var(--text,#222)}
-.fone-sw{display:flex;align-items:center;gap:10px;margin-top:12px;font-weight:700;cursor:pointer}
+.fone-sw{display:flex;align-items:center;min-height:44px;gap:10px;margin-top:12px;font-weight:700;cursor:pointer}
 .fone-sw input{width:22px;height:22px;accent-color:var(--wine,#861518)}
 .fone-meter{height:12px;border-radius:99px;background:var(--surface2,#eee);border:1px solid var(--line,#ddd);overflow:hidden;margin-top:8px}
 .fone-meter i{display:block;height:100%;width:0;background:var(--wine,#861518);transition:width .08s}
@@ -380,20 +380,25 @@ body.cover-on{overflow:hidden}
    <button class="btn" id="foneClose" type="button">Pronto</button>
   </div>
   <p id="foneMsg" role="status" aria-live="polite"></p>
-  <details><summary style="font-size:12px;color:var(--muted,#666)">Registro de diagnóstico do áudio</summary><pre id="foneLog" style="font-size:10.5px;white-space:pre-wrap;max-height:180px;overflow:auto;background:var(--surface2,#f6f6f6);padding:8px;border-radius:8px"></pre></details>
+  <details><summary style="font-size:12px;color:var(--muted,#666);min-height:44px;display:flex;align-items:center">Registro de diagnóstico do áudio</summary><pre id="foneLog" style="font-size:10.5px;white-space:pre-wrap;max-height:180px;overflow:auto;background:var(--surface2,#f6f6f6);padding:8px;border-radius:8px"></pre></details>
  </div>
 </div>
 <script>
 (function(){
   var KEY='industalk_fone_v1',cfg={};
   try{cfg=JSON.parse(localStorage.getItem(KEY)||'{}')||{}}catch(e){cfg={}}
+  if(!cfg||typeof cfg!=='object'||Array.isArray(cfg))cfg={};
+  (function(){var limpo={};
+    ['on','ouvir'].forEach(function(k){if(typeof cfg[k]==='boolean')limpo[k]=cfg[k]});
+    ['mic','out'].forEach(function(k){if(typeof cfg[k]==='string')limpo[k]=cfg[k]});
+    cfg=limpo;try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}})();
   function save(){try{localStorage.setItem(KEY,JSON.stringify(cfg))}catch(e){}}
   var IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   var md=navigator.mediaDevices;
   /* iPhone: sessão de áudio do Safari. 'playback' = só tocar (sai no fone em qualidade normal); 'auto' = permite o microfone */
   function sess(t){try{if(navigator.audioSession&&navigator.audioSession.type!==t)navigator.audioSession.type=t}catch(e){}}
   var origGUM=md&&md.getUserMedia?md.getUserMedia.bind(md):null;
-  var held=null,holding=null,noHold=false,failAt=0,onClose=null,lastRecEnd=0,logLines=[];
+  var held=null,holding=null,noHold=false,failAt=0,onClose=null,lastRecEnd=0,logLines=[],testU=null,recAtivo=0;
   function dbg(m){try{var t=new Date();var p=function(n){return (n<10?'0':'')+n};
     logLines.push(p(t.getHours())+':'+p(t.getMinutes())+':'+p(t.getSeconds())+' '+m+' [sessao='+(navigator.audioSession?navigator.audioSession.type:'?')+']');
     if(logLines.length>40)logLines.shift();
@@ -417,15 +422,18 @@ body.cover-on{overflow:hidden}
 
   /* Mantém o microfone do fone aberto: isso faz o celular trocar a captação para o fone (Bluetooth/fio) */
   function hold(){
-    if(IOS||!cfg.on||noHold||!origGUM)return Promise.resolve(null);
+    if(IOS||!cfg.on||noHold||!origGUM||document.hidden)return Promise.resolve(null);
     if(live(held))return Promise.resolve(held);
     if(holding)return holding;
     if(Date.now()-failAt<5000)return Promise.resolve(null);
-    holding=origGUM({audio:audioC()}).then(function(s){held=s;holding=null;return s})
-      .catch(function(){holding=null;failAt=Date.now();return null});
+    var gen=++holdGen;
+    holding=origGUM({audio:audioC()}).then(function(s){if(gen===holdGen)holding=null;
+        if(gen!==holdGen||document.hidden||!cfg.on){s.getTracks().forEach(function(t){t.stop()});return null}held=s;return s})
+      .catch(function(){if(gen===holdGen){holding=null;failAt=Date.now()}return null});
     return holding;
   }
-  function release(){if(held){held.getTracks().forEach(function(t){t.stop()});held=null}}
+  var holdGen=0;
+  function release(){holdGen++;holding=null;if(held){held.getTracks().forEach(function(t){t.stop()});held=null}}
   window.IndusFone={ios:IOS,hold:hold,release:release,config:cfg,dbg:dbg,open:function(cb){onClose=cb||null;if(ov)open()}};
 
   /* Reconhecimento de voz: abre o microfone do fone antes de começar a ouvir */
@@ -442,34 +450,55 @@ body.cover-on{overflow:hidden}
            Depois solta para 'auto': deixar a sessão fixada em 'playback' após a captura faz o iOS manter
            a rota no alto-falante do aparelho (só o 1º áudio saía no fone); 'playback' -> 'auto' devolve
            o roteamento ao sistema, e o prepOut() da fala seguinte volta para 'playback' já com a rota do fone. */
-        self.addEventListener('end',function(){lastRecEnd=Date.now();dbg('microfone terminou');setTimeout(function(){if(!holding)release();resetOut()},150)});
+        self.addEventListener('end',function(){if(self.__contado){self.__contado=false;recAtivo=Math.max(0,recAtivo-1)}lastRecEnd=Date.now();dbg('microfone terminou');setTimeout(function(){if(!recAtivo)release();resetOut()},150)});
         self.addEventListener('error',function(ev){
           if(ev&&ev.error==='audio-capture'&&held){noHold=true;release();msg('O aparelho não deixou usar dois microfones ao mesmo tempo. Toque no microfone de novo.')}
         });
       }
-      if(IOS){sess('play-and-record');dbg('microfone abriu');return st.apply(self,args)}
-      if(!cfg.on||noHold||live(held))return st.apply(self,args);
-      var done=false;
-      function go(){if(done)return;done=true;try{st.apply(self,args)}catch(e){}}
+      var contouAqui=!self.__contado;if(contouAqui){recAtivo++;self.__contado=true}
+      var soltar=function(){if(self.__contado){self.__contado=false;recAtivo=Math.max(0,recAtivo-1)}};
+      self.__soltar=soltar;
+      if(IOS){sess('play-and-record');dbg('microfone abriu');
+        try{return st.apply(self,args)}catch(e){if(contouAqui)soltar();throw e}}
+      if(!cfg.on||noHold||live(held)){try{return st.apply(self,args)}catch(e){if(contouAqui)soltar();throw e}}
+      var done=false,cancelado=false;
+      var stp=self.stop,abt=self.abort;
+      self.stop=function(){cancelado=true;if(!done){soltar();setTimeout(function(){try{self.dispatchEvent(new Event('end'))}catch(_){}},0)}if(stp)try{stp.apply(self,arguments)}catch(e){}};
+      self.abort=function(){cancelado=true;if(!done){soltar();setTimeout(function(){try{self.dispatchEvent(new Event('end'))}catch(_){}},0)}if(abt)try{abt.apply(self,arguments)}catch(e){}};
+      function go(){if(done||cancelado)return;done=true;
+        try{st.apply(self,args)}catch(e){soltar();dbg('microfone nao iniciou: '+(e&&e.message||e));
+          var ev;try{ev=new Event('error');ev.error='audio-capture';self.dispatchEvent(ev)}catch(_){}
+          try{self.dispatchEvent(new Event('end'))}catch(_){}}}
       hold().then(function(){setTimeout(go,250)});
       setTimeout(go,2500);
     };
   });
 
   /* Antes de a voz do app falar: fecha o microfone e volta o som para o modo normal (sai no fone) */
-  function prepOut(){release();if(typeof stopLvl==='function'&&lvlStream)stopLvl();if(IOS&&cfg.ouvir!==false)sess('playback')}
+  function prepOut(force){release();if(typeof stopLvl==='function'&&lvlStream)stopLvl();if(IOS&&(force||!recAtivo))sess(cfg.ouvir===false?'auto':'playback')}
   /* Rodada 3: NUNCA voltar para 'auto' depois da captura. Em 'auto' o WebKit
      reinfere a categoria de captura (play-and-record + DefaultToSpeaker) e a
      rota fica no alto-falante: era isso que jogava a sequencia da conversa
      para o aparelho. Orientacao Apple/WebKit: 'play-and-record' antes de
      capturar, 'playback' depois da captura e MANTER 'playback'. */
-  function resetOut(){if(IOS&&cfg.ouvir!==false){sess('playback');dbg('sessao -> playback (mantida)')}}
+  function resetOut(){if(IOS&&!recAtivo){sess(cfg.ouvir===false?'auto':'playback');dbg('sessao -> '+(cfg.ouvir===false?'auto':'playback')+' (mantida)')}}
   /* Antes de tocar uma fala: garante 'playback' e, se o microfone acabou de
      fechar, espera a rota assentar (a captura ainda esta desmontando). */
-  function prepareOut(){prepOut();var wait=lastRecEnd?900-(Date.now()-lastRecEnd):0;
-    if(wait>0){dbg('esperando rota assentar '+wait+'ms');return new Promise(function(r){setTimeout(function(){prepOut();r()},wait)})}
-    return Promise.resolve()}
-  if(window.IndusFone){window.IndusFone.resetOut=resetOut;window.IndusFone.prepareOut=prepareOut}
+  function prepareOut(){
+    var inicio=Date.now();
+    return new Promise(function(r){
+      (function espera(){
+        if(recAtivo&&Date.now()-inicio<1200){setTimeout(espera,60);return}
+        prepOut(recAtivo>0); /* teto: mic ja abortado, nao fica em captura */
+        var wait=lastRecEnd?900-(Date.now()-lastRecEnd):0;
+        var fim=function(){var p=(typeof applyOut==='function')?applyOut():Promise.resolve();
+          Promise.race([p,new Promise(function(x){setTimeout(x,3000)})]).then(r,r)};
+        if(wait>0){dbg('esperando rota assentar '+wait+'ms');
+          setTimeout(function(){if(!recAtivo)prepOut();fim()},wait)}
+        else fim();
+      })();
+    })}
+  if(window.IndusFone){window.IndusFone.resetOut=resetOut;window.IndusFone.prepareOut=prepareOut;window.IndusFone.applyOut=function(){return applyOut()}}
   try{
     if(window.speechSynthesis&&speechSynthesis.speak){
       var sp=speechSynthesis.speak.bind(speechSynthesis);
@@ -478,15 +507,16 @@ body.cover-on{overflow:hidden}
   }catch(e){}
 
   /* Saída de som: aplica o dispositivo escolhido a áudios e AudioContext (onde o navegador permite) */
-  function sinkOk(el){return cfg.out&&el&&typeof el.setSinkId==='function'&&el.sinkId!==cfg.out}
+  function sinkOk(el){return el&&typeof el.setSinkId==='function'&&el.sinkId!==(cfg.out||'')}
   if(window.HTMLMediaElement&&HTMLMediaElement.prototype.play){
-    var pl=HTMLMediaElement.prototype.play;
+    var pl=HTMLMediaElement.prototype.play,pa=HTMLMediaElement.prototype.pause;
+    HTMLMediaElement.prototype.pause=function(){this.__playSeq=(this.__playSeq||0)+1;return pa.apply(this,arguments)};
     HTMLMediaElement.prototype.play=function(){
-      var el=this,args=arguments;
+      var el=this,args=arguments,seq=(el.__playSeq=(el.__playSeq||0)+1);
       /* Mesmo preparo da voz sintetizada: solta o microfone do fone e volta a sessão
          para 'playback' antes de tocar o áudio natural (antes só a TTS fazia isso) */
       prepOut();
-      if(sinkOk(el))return el.setSinkId(cfg.out).catch(function(){}).then(function(){return pl.apply(el,args)});
+      if(sinkOk(el))return el.setSinkId(cfg.out||'').catch(function(){}).then(function(){if(el.__playSeq!==seq)return;return pl.apply(el,args)});
       return pl.apply(el,args);
     };
   }
@@ -496,17 +526,18 @@ body.cover-on{overflow:hidden}
     W.prototype=AC.prototype;
     try{window.AudioContext=W;if(window.webkitAudioContext)window.webkitAudioContext=W}catch(e){}
   }
-  function applyOut(){ctxs.forEach(function(c){if(c.state!=='closed')c.setSinkId(cfg.out||'').catch(function(){})})}
+  function applyOut(){return Promise.all(ctxs.filter(function(c){return c.state!=='closed'&&typeof c.setSinkId==='function'&&c.sinkId!==(cfg.out||'')}).map(function(c){return c.setSinkId(cfg.out||'').catch(function(){})}))}
 
   /* Abre o microfone do fone no primeiro toque (gesto do usuário) e solta quando o app fica em segundo plano */
-  document.addEventListener('visibilitychange',function(){if(document.hidden)release();});
+  document.addEventListener('visibilitychange',function(){if(document.hidden){release();if(typeof stopLvl==='function')stopLvl()}else if(!IOS&&ov&&ov.classList.contains('on')&&typeof startLvl==='function')startLvl()});
   if(md&&md.addEventListener)md.addEventListener('devicechange',function(){
-    if(held){release();if(cfg.on)setTimeout(hold,400)}
-    if(ov&&ov.classList.contains('on'))list();
+    if(held||holding){release();if(cfg.on)setTimeout(function(){if(cfg.on&&recAtivo>0)hold()},400)}
+    applyOut();
+    if(ov&&ov.classList.contains('on')){list();if(!IOS)startLvl()}
   });
 
   /* ---- Tela de configuração ---- */
-  var ov,lvlStream=null,lvlRaf=0,lvlCtx=null;
+  var ov,lvlStream=null,lvlRaf=0,lvlCtx=null,testGen=0,beepOsc=null,beepCtx=null;
   function $(i){return document.getElementById(i)}
   function msg(t){var m=$('foneMsg');if(m)m.textContent=t||''}
   function opt(sel,devs,cur,def){
@@ -525,33 +556,37 @@ body.cover-on{overflow:hidden}
     return md.enumerateDevices().then(function(ds){
       var ins=ds.filter(function(d){return d.kind==='audioinput'}),outs=ds.filter(function(d){return d.kind==='audiooutput'});
       $('foneNeed').style.display=IOS?'none':ins.some(function(d){return d.label})?'none':'block';
+      if(cfg.mic&&ins.length&&!ins.some(function(d){return d.deviceId===cfg.mic})){cfg.mic='';save()}
+      if(cfg.out&&outs.length&&!outs.some(function(d){return d.deviceId===cfg.out})){cfg.out='';save();applyOut()}
       opt($('foneMic'),ins,cfg.mic,'Padrão do aparelho');
-      var canOut=outs.length>0&&typeof HTMLMediaElement!=='undefined'&&'setSinkId' in HTMLMediaElement.prototype;
+      var canOut=outs.length>0&&typeof HTMLMediaElement!=='undefined'&&'setSinkId' in HTMLMediaElement.prototype&&AC&&typeof AC.prototype.setSinkId==='function';
       $('foneOutWrap').style.display=canOut?'block':'none';
       if(canOut)opt($('foneOut'),outs,cfg.out,'Padrão do aparelho');
-    });
+    }).catch(function(){msg('Não foi possível listar os dispositivos de áudio.')});
   }
-  function stopLvl(){cancelAnimationFrame(lvlRaf);if(lvlStream){lvlStream.getTracks().forEach(function(t){t.stop()});lvlStream=null}if(lvlCtx){lvlCtx.close().catch(function(){});lvlCtx=null}var l=$('foneLvl');if(l)l.style.width='0'}
+  function stopLvl(){lvlGen++;cancelAnimationFrame(lvlRaf);if(lvlStream){lvlStream.getTracks().forEach(function(t){t.stop()});lvlStream=null}if(lvlCtx){lvlCtx.close().catch(function(){});lvlCtx=null}var l=$('foneLvl');if(l)l.style.width='0'}
+  var lvlGen=0;
   function startLvl(){
-    stopLvl();if(!origGUM)return Promise.resolve();
+    stopLvl();var gen=++lvlGen;if(!origGUM||document.hidden||testU||(ov&&!ov.classList.contains('on')))return Promise.resolve();
     if(IOS)sess('play-and-record');
     return origGUM({audio:audioC()}).then(function(s){
+      if(gen!==lvlGen||document.hidden||(ov&&!ov.classList.contains('on'))){s.getTracks().forEach(function(t){t.stop()});return}
       lvlStream=s;
       try{
-        lvlCtx=new AC();var src=lvlCtx.createMediaStreamSource(s),an=lvlCtx.createAnalyser();an.fftSize=512;src.connect(an);
+        lvlCtx=new AC();if(lvlCtx.resume)lvlCtx.resume().catch(function(){});var src=lvlCtx.createMediaStreamSource(s),an=lvlCtx.createAnalyser();an.fftSize=512;src.connect(an);
         var buf=new Uint8Array(an.fftSize);
         (function loop(){an.getByteTimeDomainData(buf);var m=0;for(var i=0;i<buf.length;i++){var v=Math.abs(buf[i]-128);if(v>m)m=v}$('foneLvl').style.width=Math.min(100,m*1.6)+'%';lvlRaf=requestAnimationFrame(loop)})();
       }catch(e){}
       if(IOS)setTimeout(function(){if(lvlStream===s){stopLvl();resetOut();msg('Teste do microfone encerrado.')}},6000);
       return list();
-    }).catch(function(e){msg('Não foi possível abrir o microfone: '+(e&&e.name==='NotAllowedError'?'permissão negada. Libere o microfone nas configurações do navegador.':(e&&e.message||'erro')))});
+    }).catch(function(e){if(gen!==lvlGen)return;msg('Não foi possível abrir o microfone: '+(e&&e.name==='NotAllowedError'?'permissão negada. Libere o microfone nas configurações do navegador.':(e&&e.message||'erro')))});
   }
-  function open(){
-    ov.classList.add('on');$('foneOn').checked=!!cfg.on;msg('');
+  function open(){try{if(typeof stopAll==='function')stopAll()}catch(e){}
+    ov.classList.add('on');var _top=document.querySelector('.top'),_app=document.getElementById('app');if(_top)_top.setAttribute('inert','');if(_app)_app.setAttribute('inert','');$('foneOn').checked=!!cfg.on;msg('');
     if(IOS){$('foneOuvir').checked=cfg.ouvir!==false;$('foneIos').style.display='block';$('foneAnd').style.display='none';$('foneOutWrap').style.display='none';$('foneNeed').style.display='none';$('foneLvlWrap').style.display='none';$('foneOuvir').focus();return}
-    list().then(startLvl);$('foneOn').focus();
+    list().then(function(){if(ov.classList.contains('on'))startLvl()});$('foneOn').focus();
   }
-  function close(){stopLvl();resetOut();ov.classList.remove('on');paint();failAt=0;release();if(onClose){var f=onClose;onClose=null;try{f()}catch(e){}}}
+  function close(){testGen++;if(beepOsc){try{beepOsc.stop()}catch(e){}beepOsc=null}if(beepCtx){try{beepCtx.close()}catch(e){}beepCtx=null}stopLvl();resetOut();if(testU){testU=null;try{speechSynthesis.cancel()}catch(e){}}ov.classList.remove('on');var _c=document.getElementById('cover');if(!_c||_c.hidden||_c.classList.contains('out')){var _top=document.querySelector('.top'),_app=document.getElementById('app');if(_top)_top.removeAttribute('inert');if(_app)_app.removeAttribute('inert')}paint();failAt=0;release();if(onClose){var f=onClose;onClose=null;try{f()}catch(e){}}document.dispatchEvent(new Event('industalk-fone-fechou'))}
   function paint(){var on=IOS?cfg.ouvir!==false:!!cfg.on;var b=$('foneBtn');if(b){b.classList.toggle('on',on);b.setAttribute('aria-pressed',on?'true':'false')}}
 
   function init(){
@@ -567,17 +602,31 @@ body.cover-on{overflow:hidden}
     paint();
     $('foneOn').addEventListener('change',function(){cfg.on=this.checked;noHold=false;save();if(!cfg.on)release();msg(cfg.on?'Microfone do fone ativado.':'Usando o microfone padrão.')});
     $('foneAllow').addEventListener('click',startLvl);
-    $('foneOuvir').addEventListener('change',function(){cfg.ouvir=this.checked;save();if(!cfg.ouvir)sess('playback');paint();msg(cfg.ouvir?'A voz vai sair no fone. Toque em Testar som.':'A voz vai sair pela saída padrão do aparelho.')});
+    $('foneOuvir').addEventListener('change',function(){cfg.ouvir=this.checked;save();sess(cfg.ouvir?'playback':'auto');paint();msg(cfg.ouvir?'A voz vai sair no fone. Toque em Testar som.':'A voz vai sair pela saída padrão do aparelho.')});
     $('foneMic').addEventListener('change',function(){cfg.mic=this.value;save();release();startLvl()});
     $('foneOut').addEventListener('change',function(){cfg.out=this.value;save();applyOut()});
     $('foneTest').addEventListener('click',function(){
-      stopLvl();release();if(IOS){sess('playback');setTimeout(resetOut,600)}else setTimeout(function(){if(ov.classList.contains('on'))startLvl()},3500);
+      stopLvl();release();var gen=++testGen;
+      if(beepOsc){try{beepOsc.stop()}catch(e){}beepOsc=null}if(beepCtx){try{beepCtx.close()}catch(e){}beepCtx=null}
+      var tocar=function(){if(gen!==testGen||!ov.classList.contains('on'))return;
       try{
         var c=new (window.AudioContext||AC)(),o=c.createOscillator(),g=c.createGain();
-        o.frequency.value=660;g.gain.value=.15;o.connect(g);g.connect(c.destination);o.start();
-        setTimeout(function(){o.stop();c.close()},250);
+        o.frequency.value=660;g.gain.value=.15;o.connect(g);g.connect(c.destination);
+        var bip=function(){if(gen!==testGen||!ov.classList.contains('on')){try{c.close()}catch(e){}return}
+          beepOsc=o;beepCtx=c;o.start();setTimeout(function(){try{o.stop();c.close()}catch(e){}if(beepOsc===o){beepOsc=null;beepCtx=null}},250)};
+        if(typeof c.setSinkId==='function'&&c.sinkId!==(cfg.out||'')){var bipou=false;
+          var bip1=function(){if(!bipou){bipou=true;bip()}};
+          c.setSinkId(cfg.out||'').then(bip1,bip1);setTimeout(bip1,3000)}else bip();
       }catch(e){}
-      try{if(window.speechSynthesis){var u=new SpeechSynthesisUtterance('Testing. One, two, three.');u.lang='en-US';speechSynthesis.cancel();speechSynthesis.speak(u)}}catch(e){}
+      var religar=function(){if(gen===testGen&&!testU&&!IOS&&ov.classList.contains('on'))startLvl()};
+      try{if(window.speechSynthesis){var u=new SpeechSynthesisUtterance('Testing. One, two, three.');u.lang='en-US';
+        var feito=false;u.onend=u.onerror=function(){if(feito)return;feito=true;if(testU===u)testU=null;setTimeout(religar,300)};
+        (function vigia(n){setTimeout(function(){if(feito)return;
+          if(window.speechSynthesis&&speechSynthesis.speaking&&n<6){vigia(n+1);return}
+          feito=true;if(testU===u)testU=null;religar()},8000)})(0);
+        testU=u;speechSynthesis.cancel();speechSynthesis.speak(u)}else religar()}catch(e){religar()}
+      };
+      if(IOS)prepareOut().then(tocar);else tocar();
     });
     $('foneClose').addEventListener('click',close);
     ov.addEventListener('click',function(e){if(e.target===ov)close()});
@@ -598,16 +647,24 @@ body.cover-on{overflow:hidden}
 <script src="dados10.js?v=202612111900"></script>
 <script src="dados11.js?v=202612111900"></script>
 <script src="dados12.js?v=202612111900"></script>
-<script src="vozes-en.js?v=vozes-en-1"></script>
-<script src="vozes-es.js?v=vozes-es-1"></script>
+<script src="vozes-en.js?v=20270102-1"></script>
+<script src="vozes-es.js?v=20270102-1"></script>
 <script src="gramatica-es.js?v=gramatica-es-previa-1"></script>
-<script src="gramatica.js?v=sem-texto-20261230"></script>
-<script src="app.js?v=sem-texto-20261230"></script>
+<script src="gramatica.js?v=20270102-1"></script>
+<script src="app.js?v=20270102-1"></script>
 <script>
 /* subir a versão a cada publicação (regra do Matheus) */
-const APP_VERSION = "2026.12.30.2";
+const APP_VERSION = "2027.01.02.1";
 document.querySelectorAll("[data-app-version]").forEach(function(el){ el.textContent = "Versão " + APP_VERSION; });
 </script>
+<style>/* auditoria 2027-01-01: toque minimo 44px + palavra inteira */
+.chip,.back,.topic,.tabs button,.linkbtn{min-height:44px}
+.iconbtn{min-width:44px;min-height:44px}
+.settings select,.fone-box select{min-height:44px}
+.langbtn,.sh-x{min-width:44px;min-height:44px}
+.card .big,.card .sent,.opt .e,.msg,.bub,.sh-head b{overflow-wrap:normal;word-break:normal;hyphens:none}
+.card .big{font-size:clamp(20px,7vw,30px)}
+</style>
 <style>/* auditoria 2026-12-30: trava lateral + título longo sem estourar */
 html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
 .row .tx,.row .tt,.row .dd,.term .tx{min-width:0;overflow-wrap:anywhere}
