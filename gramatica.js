@@ -5,8 +5,8 @@
    chaves existentes. A gramática do espanhol fica como
    fase seguinte. Gerado por juntar-conteudo-v24.py.
    ========================================================= */
-const GRAM_KEY="industalk_gramatica_en_v1";
-const GRAM_MAPA=[
+window.GRAM_KEY="industalk_gramatica_en_v1";
+window.GRAM_MAPA=[
  {tempo:"Presente simples · Simple Present",uso:"Rotina e fatos",ex:"I work every day.",pt:"Eu trabalho todos os dias.",licao:"g04"},
  {tempo:"Presente contínuo · Present Continuous",uso:"Acontecendo agora; plano marcado (completo no item 30)",ex:"I am working now.",pt:"Estou trabalhando agora.",licao:"g07"},
  {tempo:"Presente perfeito · Present Perfect",uso:"Experiência ou conexão com o presente",ex:"I have worked here for years.",pt:"Trabalho aqui há anos.",licao:"g13"},
@@ -21,14 +21,14 @@ const GRAM_MAPA=[
  {tempo:"Futuro perfeito · Future Perfect",uso:"Terminado antes de um prazo futuro",ex:"By Friday, we will have changed the seal.",pt:"Até sexta-feira, teremos trocado o selo.",licao:"g44"},
  {tempo:"Futuro perfeito contínuo · Future Perfect Continuous",uso:"Duração até um ponto do futuro",ex:"By June, I will have been working here for ten years.",pt:"Até junho, fará dez anos que trabalho aqui.",licao:"g44"}
 ];
-const GRAM_NIVEIS=[
+window.GRAM_NIVEIS=[
  {nivel:"A1",nome:"Iniciante",objetivos:["Apresentar-se", "Falar sobre sua profissão", "Descrever sua rotina", "Fazer perguntas básicas", "Descrever equipamentos e problemas", "Pedir coisas e dar instruções simples"]},
  {nivel:"A2",nome:"Básico",objetivos:["Contar o que aconteceu no trabalho", "Explicar uma falha mecânica", "Falar sobre planos", "Pedir informações com perguntas de sujeito e objeto", "Dar orientações com modais (can, could, should, must: conseguir/poder, pedir com educação, aconselhar e dever)", "Falar de hábitos do passado e de experiências", "Comparar equipamentos e medições"]},
  {nivel:"B1",nome:"Intermediário",objetivos:["Falar da sua experiência, de duração até agora e do que já tinha acontecido antes", "Deduzir causas e aconselhar (must = deve ser, can’t = não pode ser, should = deveria)", "Perguntar com educação e confirmar informações", "Explicar condições e consequências", "Entender relatórios e manuais", "Ligar ideias com clareza", "Contar o que outra pessoa disse"]},
  {nivel:"B2",nome:"Pós-intermediário",objetivos:["Narrar uma falha com a ordem certa dos fatos", "Falar de prazos e do que estará pronto", "Explicar arrependimentos e hipóteses no passado", "Escrever relatório com voz passiva e conectivos de contraste", "Relatar perguntas e ordens e separar defining (definidora) de non-defining (explicativa)"]},
  {nivel:"C1",nome:"Avançado",objetivos:["Escrever e-mail e relatório formais com precisão", "Enfatizar o ponto certo da frase", "Falar com cautela sobre causas prováveis (hedging, linguagem cautelosa)", "Variar a estrutura conforme o contexto: planta, e-mail ou relatório", "Ligar frases e parágrafos com coesão (ligação entre as partes do texto), como texto profissional"]}
 ];
-const GRAM_LICOES=[
+window.GRAM_LICOES=[
  {
   "como": {
    "formula": "SUJEITO + VERBO + OBJETO / POSSESSIVO + NOME",
